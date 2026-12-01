@@ -175,6 +175,77 @@
       "through": 11,
       "week": 12
     },
+    "13": {
+      "count_word": "FOUR",
+      "feats": [],
+      "headline": "The last week of the regular season",
+      "heat": 4000,
+      "kind": "fights",
+      "lines": [
+        "R.I.P. THAD",
+        "CLAYTON IS IN",
+        "LUCAS 224"
+      ],
+      "link": "?p=inseason&g=playoffs&t=playoffs",
+      "month": "DEC 2026",
+      "others": [
+        {
+          "headline": "Thad is out",
+          "link": "?p=inseason&g=playoffs&t=playoffs",
+          "short": "R.I.P. THAD",
+          "sub": "mathematically out of the playoffs"
+        },
+        {
+          "headline": "Clayton clinched",
+          "link": "?p=inseason&g=playoffs&t=playoffs",
+          "short": "CLAYTON IS IN",
+          "sub": "locked into the playoffs"
+        },
+        {
+          "headline": "Lucas 224.2",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "LUCAS 224",
+          "sub": "the week's top score"
+        },
+        {
+          "headline": "Lucas by 101",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "LUCAS BY 101",
+          "sub": "224.2 to 123.0 over Josh"
+        }
+      ],
+      "owners": [
+        "1001531274030305280",
+        "1254567796231114752",
+        "964703051971887104",
+        "980569987930804224",
+        "979382824706912256",
+        "334162589502144512",
+        "979400432114102272",
+        "979455520442580992"
+      ],
+      "pairs": [
+        [
+          "BRANDON",
+          "LUCAS"
+        ],
+        [
+          "DEVIN",
+          "COREY"
+        ],
+        [
+          "ISIAH",
+          "JOSH"
+        ],
+        [
+          "THAD",
+          "CLAYTON"
+        ]
+      ],
+      "short": "LAST WEEK",
+      "sub": "every game decides something",
+      "week": 13
+    },
     "2": {
       "first": "Clayton",
       "headline": "Clayton's bench, 46.2",
