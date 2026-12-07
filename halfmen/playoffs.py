@@ -84,6 +84,7 @@ def team_strength(league_id: str, season: int, week: int, slots: List[str],
     note. `weekly` is {week: (mean, sd)} for `week`..`last`; `mean`/`sd` are
     their average (what the playoff bracket plays on)."""
     players = sleeper.get_players() or {}
+    median = bool(_settings(league_id).get("median"))
     pos_of = {str(k): (v.get("position") or "") for k, v in players.items()}
     projs = {}
     for wk in range(int(week), max(int(week), int(last or week)) + 1):
@@ -103,14 +104,17 @@ def team_strength(league_id: str, season: int, week: int, slots: List[str],
         wins, losses, ties = int(se.get("wins") or 0), int(se.get("losses") or 0), int(se.get("ties") or 0)
         pf = float(se.get("fpts") or 0) + float(se.get("fpts_decimal") or 0) / 100
         games = wins + losses + ties
-        actual = pf / games if games else None
+        # with the league median on, every week is TWO results: points per
+        # week is pf over weeks played, not over results (that halved it)
+        weeks_played = games // (2 if median else 1)
+        actual = pf / weeks_played if weeks_played else None
 
         def blend(pj):
             lineup = gameday.optimal_lineup(r.get("players") or [], slots, pj, pos_of) if pj else []
             pm = sum(float(pj.get(p, 0) or 0) for _s, p in lineup if p)
             var = sum(gameday.player_sd(pos_of.get(p, ""), float(pj.get(p, 0) or 0)) ** 2
                       for _s, p in lineup if p)
-            mean = 0.6 * pm + 0.4 * actual if pm and actual and games >= 2 else pm or actual or 100.0
+            mean = 0.6 * pm + 0.4 * actual if pm and actual and weeks_played >= 2 else pm or actual or 100.0
             return pm, mean, math.sqrt(var) if var else 22.0
 
         weekly, pm = {}, 0.0
