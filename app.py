@@ -3371,9 +3371,8 @@ def _playoff_grid_html(state: dict, money: dict, tpl_stamp: float = 0.0) -> str:
                 "me": o == VIEW} for o in w_order[:4]]
               + [{"n": _first(o), "side": "L", "pct": round(place[o][5], 1), "img": _mgr_photo(str(o)) or "",
                   "me": o == VIEW} for o in l_order[:4]])
-    # behind the brackets: the title favourite, printed (no champion to project in year one)
-    fav = max(state["winners"], key=lambda o: place[o][1]) if state["winners"] else None
-    print_img = _mgr_body(str(fav), "bw")[0] if fav else None
+    # nothing printed behind the brackets (no champion to project in year one)
+    fav, print_img = None, None
     rounds = state["rounds"]
     wk = rounds[state["round"]]
     rname = ("semifinals" if state["round"] == 0 else "the final") if len(rounds) > 1 else "the final"
