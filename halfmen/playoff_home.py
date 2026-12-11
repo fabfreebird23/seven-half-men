@@ -338,3 +338,13 @@ def status(o: str, games: Dict[str, dict]) -> str:
         if o in can:
             return lab
     return "out"
+
+
+def my_game(games: Dict[str, dict], me: str) -> Optional[str]:
+    """The key of the viewer's game: the latest one they're in that isn't
+    over, else the last one they played, else None (not in either bracket,
+    or round 2's teams aren't set yet)."""
+    mine = [k for k in GAME_ORDER if me and me in ((games.get(k) or {}).get("a"), (games.get(k) or {}).get("b"))]
+    mine.sort(key=lambda k: games[k]["round"])
+    open_ = [k for k in mine if games[k]["state"] != "final"]
+    return (open_ or mine or [None])[-1]

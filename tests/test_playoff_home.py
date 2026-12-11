@@ -22,9 +22,11 @@ def test_seeded_bracket_is_1v4_2v3_and_5v8_6v7():
 
 def test_the_playoff_grid_template_has_its_slots():
     t = (Path(__file__).resolve().parent.parent / "halfmen" / "static" / "grid_playoffs.html").read_text()
-    for k in ("__TOWERS__", "__CHAMP__", "__PRIZE__", "__POT__", "__POTN__", "__SUB__", "__LSUB__"):
-        assert k in t, k
-    assert 'name="halfmen-playoff-grid"' in t and "Orbitron" not in t
+    assert t.count("__DATA__") == 1
+    assert 'name="halfmen-playoff-grid"' in t
+    # this site's brand, not B&B's: no Tron fonts, no purple/gold/cyan, no hologram or cut-out
+    for gone in ("Orbitron", "Roboto Mono", "#7a5bd8", "#ffce1f", "#5ad1ff", "HOLO", "holo", "CHAMP_IMG"):
+        assert gone not in t, gone
 
 
 # ------------------------------------------------------------ every game
@@ -101,3 +103,13 @@ def test_outcome_and_ball_odds_use_this_leagues_drum():
     assert ph.outcome(ph.PLACES["c1"][1], cash, balls) == {"cash": [0], "balls": [21, 24]}
     assert ph.outcome(ph.PLACES["cfinal"][0], cash, balls) == {"cash": [132], "balls": [15]}
     assert ph.ball_odds({1: 0, 2: 0, 3: 40.0, 4: 60.0, 5: 0, 6: 0, 7: 0, 8: 0}, balls) == [(7, 40.0), (10, 60.0)]
+
+
+def test_my_game_is_the_latest_open_one():
+    g = {"sf1": {"a": "x", "b": "y", "state": "final", "round": 1},
+         "title": {"a": "x", "b": "z", "state": "future", "round": 2},
+         "third": {"a": "y", "b": "w", "state": "future", "round": 2}}
+    assert ph.my_game(g, "x") == "title"
+    g["title"]["state"] = "final"
+    assert ph.my_game(g, "x") == "title"
+    assert ph.my_game(g, "q") is None and ph.my_game(g, "") is None
