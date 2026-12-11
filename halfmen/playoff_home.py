@@ -104,7 +104,7 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
         out = []
         for m in br:
             m = dict(m)
-            for k in ("t1", "t2"):
+            for k in ("t1", "t2", "w", "l"):
                 if m.get(k):
                     m[k] = r2o.get(int(m[k]))
             out.append(m)
@@ -189,8 +189,152 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
                 pa = 100 * place[a][offset + m["p"]] / n_sims if m.get("p") else 50.0
             matches.append({"kind": kind, "p": m.get("p"), "a": a, "b": b, "legs": legs,
                             "proj_a": tot_a, "proj_b": tot_b, "p_a": pa})
-    return {"rounds": rounds, "round": rnd, "matches": matches,
-            "place": {o: {p: 100 * place[o][p] / n_sims for p in range(1, 9)} for o in teams},
+    pct = {o: {p: 100 * place[o][p] / n_sims for p in range(1, 9)} for o in teams}
+    seed_of = {o: i + 1 for i, o in enumerate(standings)}
+    games = _games(wb, lb, rounds, known, dist, pct, seed_of,
+                   {k: 100 * v / n_sims for k, v in r1_wins.items()})
+    return {"rounds": rounds, "round": rnd, "matches": matches, "cur": cur,
+            "place": pct, "games": games, "seed_of": seed_of,
+            "seeds": [o for o in standings if o in teams],
             "winners": sorted({o for m in wb for o in (m.get("t1"), m.get("t2")) if o}),
             "losers": sorted({o for m in lb for o in (m.get("t1"), m.get("t2")) if o}),
+            "honors": honors(games, standings, regular_done),
             "projected_seeds": not regular_done}
+
+
+# ------------------------------------------------------------ every game
+# The eight games of the two brackets, keyed the way the Home talks about
+# them: the title bracket's semis (sf1 = 1 v 4, sf2 = 2 v 3), the final and
+# the 3rd-place game; the Chase's round 1 (c1 = 5 v 8, c2 = 6 v 7), the Chase
+# final (5th place) and the 7th-place game.
+GAME_ORDER = ("sf1", "sf2", "c1", "c2", "title", "third", "cfinal", "seventh")
+_KEY = {("W", 1): "sf1", ("W", 2): "sf2", ("L", 1): "c1", ("L", 2): "c2"}
+_KEY_P = {("W", 1): "title", ("W", 3): "third", ("L", 1): "cfinal", ("L", 3): "seventh"}
+# the finishes the winner / the loser of each game can still end up in
+PLACES = {"sf1": ((1, 2), (3, 4)), "sf2": ((1, 2), (3, 4)), "title": ((1,), (2,)), "third": ((3,), (4,)),
+          "c1": ((5, 6), (7, 8)), "c2": ((5, 6), (7, 8)), "cfinal": ((5,), (6,)), "seventh": ((7,), (8,))}
+# a round-2 game's teams can only come from these finishes
+REACH = {"title": (1, 2), "third": (3, 4), "cfinal": (5, 6), "seventh": (7, 8)}
+
+
+def game_state(legs: List[dict]) -> str:
+    """"final" once every leg is final, "live" once any leg has started,
+    otherwise "future"."""
+    kinds = [k for l in legs for k in (l["a"][0], l["b"][0])]
+    if kinds and all(k == "final" for k in kinds):
+        return "final"
+    if any(k in ("final", "live") for k in kinds):
+        return "live"
+    return "future"
+
+
+def decide(a: str, b: str, tot_a: float, tot_b: float, seed_of: Dict[str, int]) -> str:
+    """The winner of a finished game: more points over its weeks, a tie to
+    the higher seed."""
+    if tot_a != tot_b:
+        return a if tot_a > tot_b else b
+    return a if seed_of.get(a, 99) <= seed_of.get(b, 99) else b
+
+
+def _games(wb, lb, rounds, known, dist, pct, seed_of, r1_pct) -> Dict[str, dict]:
+    out: Dict[str, dict] = {}
+    for offset, br, kind in ((0, wb, "W"), (4, lb, "L")):
+        res: Dict[int, Tuple[str, str]] = {}
+        teams_of: Dict[int, List[str]] = {}
+        for m in sorted(br, key=lambda m: (m.get("r", 0), m.get("m", 0))):
+            r = int(m.get("r") or 1)
+            key = _KEY.get((kind, m.get("m"))) if r == 1 else _KEY_P.get((kind, m.get("p")))
+            if not key:
+                continue
+            wks = rounds[min(r, len(rounds)) - 1]
+
+            def side(k):
+                if m.get(k):
+                    return m[k], [m[k]]
+                f = m.get(k + "_from") or {}
+                src = f.get("w") or f.get("l")
+                if src in res:
+                    return (res[src][0] if "w" in f else res[src][1]), None
+                return None, list(teams_of.get(src) or [])
+            a, cand_a = side("t1")
+            b, cand_b = side("t2")
+            g = {"key": key, "kind": kind, "round": r, "weeks": wks, "a": a, "b": b,
+                 "cands_a": cand_a if not a else [a], "cands_b": cand_b if not b else [b],
+                 "legs": [], "state": "future", "winner": None, "p_a": None,
+                 "tot_a": 0.0, "tot_b": 0.0, "proj_a": 0.0, "proj_b": 0.0}
+            teams_of[m["m"]] = [o for o in (cand_a or []) + (cand_b or []) if o] if not (a and b) else [a, b]
+            if a and b:
+                for w in wks:
+                    ka, kb = known.get(w, {}).get(a), known.get(w, {}).get(b)
+                    g["legs"].append({"week": w,
+                                      "a": (ka[0], ka[3]) if ka else ("proj", dist(a, w)[0]),
+                                      "b": (kb[0], kb[3]) if kb else ("proj", dist(b, w)[0])})
+                g["tot_a"] = sum(l["a"][1] for l in g["legs"] if l["a"][0] != "proj")
+                g["tot_b"] = sum(l["b"][1] for l in g["legs"] if l["b"][0] != "proj")
+                g["proj_a"] = sum(dist(a, w)[0] for w in wks)
+                g["proj_b"] = sum(dist(b, w)[0] for w in wks)
+                g["state"] = game_state(g["legs"])
+                if g["state"] == "final":
+                    g["winner"] = m.get("w") if m.get("w") in (a, b) else decide(a, b, g["tot_a"], g["tot_b"], seed_of)
+                    g["p_a"] = 100.0 if g["winner"] == a else 0.0
+                    res[m["m"]] = (g["winner"], b if g["winner"] == a else a)
+                elif r == 1:
+                    g["p_a"] = r1_pct.get((offset, m["m"], a), 0.0)
+                else:
+                    g["p_a"] = pct.get(a, {}).get(PLACES[key][0][0], 50.0)
+            # who can still land in a round-2 game, and how likely
+            if key in REACH:
+                lo, hi = REACH[key]
+                g["reach"] = {o: pct.get(o, {}).get(lo, 0) + pct.get(o, {}).get(hi, 0)
+                              for o in (g["cands_a"] or []) + (g["cands_b"] or []) if o}
+            out[key] = g
+    return out
+
+
+def honors(games: Dict[str, dict], standings: List[str], regular_done: bool) -> dict:
+    """The season's three honours so far: the regular-season champion (first
+    in the standings once the regular season is final), the champion and the
+    Chase winner (each decided by its final)."""
+    t, c = games.get("title") or {}, games.get("cfinal") or {}
+    return {"reg_champ": standings[0] if regular_done and standings else None,
+            "champion": t.get("winner"), "chase_winner": c.get("winner")}
+
+
+def outcome(places, cash: Dict[int, float], balls: Dict[int, int]) -> dict:
+    """What a set of possible finishes is worth: {"cash": [distinct amounts,
+    best first], "balls": [distinct ball counts, fewest first]}."""
+    amounts = sorted({int(cash.get(p) or 0) for p in places}, reverse=True)
+    return {"cash": amounts, "balls": sorted({int(balls[p]) for p in places})}
+
+
+def ball_odds(dist: Dict[int, float], balls: Dict[int, int]) -> List[Tuple[int, float]]:
+    """A team's place distribution {1..8: %} as [(balls, %), ...] for the
+    next year's drum, fewest balls first, impossible counts left out."""
+    out: Dict[int, float] = {}
+    for p, v in dist.items():
+        if v > 0:
+            out[balls[p]] = out.get(balls[p], 0.0) + v
+    return sorted(out.items())
+
+
+def status(o: str, games: Dict[str, dict]) -> str:
+    """"title" while a team can still win the title, "chase" while it can
+    still win the Chase, "third" / "seventh" while it still has a
+    placing game to play, otherwise "out"."""
+    for key, lab in (("title", "title"), ("cfinal", "chase"), ("third", "third"), ("seventh", "seventh")):
+        g = games.get(key) or {}
+        if g.get("winner"):
+            continue
+        feeders = ("sf1", "sf2") if key in ("title", "third") else ("c1", "c2")
+        can = set((g.get("cands_a") or []) + (g.get("cands_b") or []))
+        if g.get("a") and g.get("b"):
+            can = {g["a"], g["b"]}
+        winners_only = key in ("title", "cfinal")
+        for f in feeders:
+            fg = games.get(f) or {}
+            if fg.get("winner"):
+                loser = fg["b"] if fg["winner"] == fg["a"] else fg["a"]
+                can.discard(loser if winners_only else fg["winner"])
+        if o in can:
+            return lab
+    return "out"
