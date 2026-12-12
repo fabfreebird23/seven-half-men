@@ -28,6 +28,50 @@ from typing import Dict, List, Optional, Tuple
 from . import gameday, playoffs, sleeper
 
 
+def nfl_week() -> int:
+    """Sleeper's NFL week - the real calendar, read fresh every half hour, so
+    the playoff Home rolls into each new round on its own. 0 in the pre- and
+    off-season, or if Sleeper can't be read."""
+    try:
+        state = sleeper.nfl_state(ttl=1800) or {}
+    except Exception:          # noqa: BLE001
+        return 0
+    if str(state.get("season_type") or "") in ("pre", "off"):
+        return 0
+    try:
+        return int(state.get("week") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def playoff_window(league_id: str) -> Tuple[int, int]:
+    """(last regular-season week, last playoff week): 13 and 17 here."""
+    s = playoffs._settings(league_id)
+    return s["last_regular"], _round_weeks(s)[-1][-1]
+
+
+def home_week(nfl: int, lo: int, hi: int, po_week: Optional[str] = None,
+              playoffs_flag: Optional[str] = None) -> Optional[int]:
+    """The week the playoff Home shows, or None for the regular Home.
+
+    From the last regular-season week (projected seeds) through the week after
+    the final (the results), following the real NFL week. `?po_week=N`
+    pretends it's week N; `?playoffs=1` shows it out of season (as the first
+    playoff week), `?playoffs=0` turns it off."""
+    if playoffs_flag == "0":
+        return None
+    if po_week:
+        try:
+            return max(lo, min(hi + 1, int(po_week)))
+        except (TypeError, ValueError):
+            pass
+    if nfl and lo <= nfl <= hi + 1:
+        return nfl
+    if playoffs_flag == "1":
+        return lo + 1
+    return None
+
+
 def _round_weeks(s: dict) -> List[List[int]]:
     """[[weeks of round 1], [weeks of round 2], ...]."""
     out, wk = [], s["start"]
@@ -83,8 +127,31 @@ def _week_scores(league_id: str, season: int, weeks: List[int], cur: int,
     return out
 
 
+def assume_projected(known: Dict[int, Dict[str, tuple]], weeks: List[int], cur: int,
+                     owners, strength: Dict[str, dict]) -> Dict[int, Dict[str, tuple]]:
+    """For a preview: every week before `cur` that isn't final yet becomes
+    final at its projection - a live week at its projected final, a week
+    still to come at the team's projected lineup. Final weeks are kept."""
+    out = {w: dict(v) for w, v in known.items()}
+    for w in weeks:
+        if w >= cur:
+            continue
+        wk = out.setdefault(w, {})
+        for o in owners:
+            k = wk.get(o)
+            if k and k[0] == "final":
+                continue
+            if k:              # live: its projected final
+                v = float(k[1])
+            else:
+                t = strength.get(o) or {}
+                v = float((t.get("weekly", {}).get(w) or (t.get("mean", 100.0), 0))[0])
+            wk[o] = ("final", v, 0.0, v)
+    return out
+
+
 def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
-                  n_sims: int = 20000, seed: int = 7) -> Optional[dict]:
+                  n_sims: int = 20000, seed: int = 7, played: Optional[int] = None) -> Optional[dict]:
     """None before the last regular-season week. Otherwise
     {"rounds": [[weeks], ...], "round": index of the round being played (or
      next), "matches": [current-round matchups], "place": {owner: {1..8: %}},
@@ -118,12 +185,19 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
     if not wb:
         return None
 
-    known = _week_scores(league_id, season, all_weeks, cur, r2o)
-    future = [w for w in all_weeks if w > cur]
-    if cur < all_weeks[0]:
+    # A preview of a week still to come (?po_week past the real week): the
+    # weeks Sleeper has actually played are real, and every week between then
+    # and the previewed one is "played" at its projection.
+    preview = bool(played) and cur > played
+    real = played if preview else cur
+    known = _week_scores(league_id, season, all_weeks, real, r2o)
+    future = [w for w in all_weeks if w > real]
+    if real < all_weeks[0]:
         future = all_weeks
     strength = (playoffs.team_strength(league_id, season, future[0], s["slots"], last=future[-1])
                 if future else {})
+    if preview:
+        known = assume_projected(known, all_weeks, cur, set(r2o.values()), strength)
 
     def dist(o, wk):
         k = known.get(wk, {}).get(o)
@@ -199,7 +273,7 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
             "winners": sorted({o for m in wb for o in (m.get("t1"), m.get("t2")) if o}),
             "losers": sorted({o for m in lb for o in (m.get("t1"), m.get("t2")) if o}),
             "honors": honors(games, standings, regular_done),
-            "projected_seeds": not regular_done}
+            "projected_seeds": not regular_done, "preview": preview}
 
 
 # ------------------------------------------------------------ every game
@@ -258,6 +332,9 @@ def _games(wb, lb, rounds, known, dist, pct, seed_of, r1_pct) -> Dict[str, dict]
                 return None, list(teams_of.get(src) or [])
             a, cand_a = side("t1")
             b, cand_b = side("t2")
+            # the better seed first ("1 v 3", never "3 v 1"), whichever way Sleeper filled it
+            if a and b and seed_of.get(b, 99) < seed_of.get(a, 99):
+                a, b, cand_a, cand_b = b, a, cand_b, cand_a
             g = {"key": key, "kind": kind, "round": r, "weeks": wks, "a": a, "b": b,
                  "cands_a": cand_a if not a else [a], "cands_b": cand_b if not b else [b],
                  "legs": [], "state": "future", "winner": None, "p_a": None,

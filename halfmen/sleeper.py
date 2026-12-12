@@ -127,10 +127,11 @@ def get_players() -> Dict[str, Any]:
     return data
 
 
-def nfl_state() -> Dict[str, Any]:
+def nfl_state(ttl: int = 21600) -> Dict[str, Any]:
     """Sleeper's own view of the NFL calendar: current week, and the date of
-    the first game. Cached for six hours - it changes once a week at most."""
-    return _disk("nfl_state", 21600, lambda: _get("state/nfl"))
+    the first game. Cached for six hours - it changes once a week at most.
+    The playoff Home asks with a shorter `ttl` so it rolls with the week."""
+    return _disk("nfl_state", ttl, lambda: _get("state/nfl"))
 
 
 def league_chain(league_id: str) -> List[Dict[str, Any]]:

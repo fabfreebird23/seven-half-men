@@ -27,6 +27,9 @@ def test_the_playoff_grid_template_has_its_slots():
     # this site's brand, not B&B's: no Tron fonts, no purple/gold/cyan, no hologram or cut-out
     for gone in ("Orbitron", "Roboto Mono", "#7a5bd8", "#ffce1f", "#5ad1ff", "HOLO", "holo", "CHAMP_IMG"):
         assert gone not in t, gone
+    # phone takes fit their content to the frame (title, Chase, your game, a tapped game, the whole bracket)
+    for fit in ("fitPose", "sideFit('W')", "sideFit('L')", "gameFit(D.mineKey)", "fit:gameFit(key)", "fit:wholeFit"):
+        assert fit in t, fit
 
 
 # ------------------------------------------------------------ every game
@@ -113,3 +116,93 @@ def test_my_game_is_the_latest_open_one():
     g["title"]["state"] = "final"
     assert ph.my_game(g, "x") == "title"
     assert ph.my_game(g, "q") is None and ph.my_game(g, "") is None
+
+
+# ------------------------------------------------------------ which week Home shows
+def test_home_week_follows_the_real_nfl_week_through_the_week_after_the_final():
+    assert ph.home_week(12, 13, 17) is None            # regular season
+    assert ph.home_week(13, 13, 17) == 13              # last regular week: projected seeds
+    assert ph.home_week(16, 13, 17) == 16              # not capped at the regular season
+    assert ph.home_week(18, 13, 17) == 18              # the results, the week after the final
+    assert ph.home_week(19, 13, 17) is None
+    assert ph.home_week(0, 13, 17) is None             # off-season
+
+
+def test_home_week_previews_and_switch():
+    assert ph.home_week(15, 13, 17, playoffs_flag="0") is None
+    assert ph.home_week(14, 13, 17, po_week="16") == 16
+    assert ph.home_week(14, 13, 17, po_week="40") == 18     # clamped into the window
+    assert ph.home_week(14, 13, 17, po_week="x") == 14      # junk falls back to the real week
+    assert ph.home_week(0, 13, 17, playoffs_flag="1") == 14
+    assert ph.home_week(5, 13, 17) is None
+
+
+def test_nfl_week_reads_sleeper_and_is_zero_off_season(monkeypatch):
+    monkeypatch.setattr(ph.sleeper, "nfl_state", lambda ttl=0: {"week": 15, "season_type": "regular"})
+    assert ph.nfl_week() == 15
+    monkeypatch.setattr(ph.sleeper, "nfl_state", lambda ttl=0: {"week": 3, "season_type": "off"})
+    assert ph.nfl_week() == 0
+
+    def boom(ttl=0):
+        raise RuntimeError("down")
+    monkeypatch.setattr(ph.sleeper, "nfl_state", boom)
+    assert ph.nfl_week() == 0
+
+
+def test_assume_projected_keeps_finals_and_fills_the_rest():
+    known = {14: {"a": ("final", 101.0, 0.0, 101.0), "b": ("live", 120.0, 9.0, 40.0)}}
+    strength = {"a": {"weekly": {15: (90.0, 20.0)}, "mean": 95.0},
+                "b": {"weekly": {}, "mean": 88.0}}
+    out = ph.assume_projected(known, [14, 15, 16, 17], 16, {"a", "b"}, strength)
+    assert out[14]["a"] == ("final", 101.0, 0.0, 101.0)      # a real final is kept
+    assert out[14]["b"] == ("final", 120.0, 0.0, 120.0)      # live -> its projected final
+    assert out[15]["a"][:2] == ("final", 90.0)                # that week's projection
+    assert out[15]["b"][:2] == ("final", 88.0)                # else the average
+    assert 16 not in out and 17 not in out                   # the previewed week on is still to play
+    assert known[14]["b"][0] == "live"                       # input untouched
+
+
+def _fake_league(monkeypatch, week_points):
+    """Sleeper stubbed for a 1-8 league: rosters 1..8 owned by s1..s8, the
+    brackets filled in, `week_points` {week: {owner: pts}} for weeks played."""
+    from halfmen import playoffs, gameday
+    monkeypatch.setattr(playoffs, "_settings", lambda lid: {
+        "playoff_teams": 4, "start": 14, "last_regular": 13, "round_weeks": [2, 2], "slots": []})
+    monkeypatch.setattr(ph.sleeper, "get_rosters", lambda lid: [{"roster_id": i, "owner_id": f"s{i}"} for i in range(1, 9)])
+    two = lambda a, b, c, d: [{"m": 1, "r": 1, "t1": a, "t2": b}, {"m": 2, "r": 1, "t1": c, "t2": d},  # noqa: E731
+                              {"m": 3, "r": 2, "p": 1, "t1_from": {"w": 1}, "t2_from": {"w": 2}},
+                              {"m": 4, "r": 2, "p": 3, "t1_from": {"l": 1}, "t2_from": {"l": 2}}]
+    monkeypatch.setattr(ph.sleeper, "get_winners_bracket", lambda lid: two(1, 4, 2, 3))
+    monkeypatch.setattr(ph.sleeper, "get_losers_bracket", lambda lid: two(5, 8, 6, 7))
+    monkeypatch.setattr(ph.sleeper, "get_players", lambda: {})
+    monkeypatch.setattr(ph.sleeper, "get_matchups", lambda lid, wk, ttl=0: [
+        {"roster_id": i, "points": week_points.get(wk, {}).get(f"s{i}", 0)} for i in range(1, 9)])
+    monkeypatch.setattr(gameday, "load_week", lambda season, wk: {})
+    monkeypatch.setattr(gameday, "week_complete", lambda games: False)
+    monkeypatch.setattr(gameday, "week_projections", lambda season, wk: {})
+    monkeypatch.setattr(gameday, "side_outlook", lambda *a, **k: {"final": 100.0, "sd": 10.0, "points": 0.0})
+    # seed 1 is far the best, 8 the worst
+    monkeypatch.setattr(playoffs, "team_strength", lambda lid, season, wk, slots, last=None: {
+        f"s{i}": {"mean": 150.0 - 10 * i, "sd": 5.0, "weekly": {}} for i in range(1, 9)})
+
+
+def test_bracket_state_in_week_14_is_round_one_live(monkeypatch):
+    _fake_league(monkeypatch, {})
+    st = ph.bracket_state("L", 2026, 14, [f"s{i}" for i in range(1, 9)], n_sims=400)
+    assert st["round"] == 0 and not st["projected_seeds"] and not st["preview"]
+    assert st["games"]["sf1"]["state"] == "live"
+    assert st["games"]["title"]["a"] is None and st["games"]["title"]["cands_a"] == ["s1", "s4"]
+
+
+def test_bracket_state_preview_of_the_finals_plays_round_one_at_projection(monkeypatch):
+    _fake_league(monkeypatch, {})
+    st = ph.bracket_state("L", 2026, 16, [f"s{i}" for i in range(1, 9)], n_sims=400, played=14)
+    assert st["preview"] and st["round"] == 1
+    g = st["games"]
+    assert g["sf1"]["state"] == "final" and g["sf1"]["winner"] == "s1"
+    assert (g["title"]["a"], g["title"]["b"]) == ("s1", "s2")
+    assert (g["third"]["a"], g["third"]["b"]) == ("s3", "s4")      # better seed first
+    assert (g["cfinal"]["a"], g["cfinal"]["b"]) == ("s5", "s6")
+    assert g["title"]["state"] == "future"
+    # without `played` the same week is not a preview
+    assert not ph.bracket_state("L", 2026, 14, [f"s{i}" for i in range(1, 9)], n_sims=50, played=14)["preview"]

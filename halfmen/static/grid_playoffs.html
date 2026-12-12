@@ -78,6 +78,7 @@ html,body{ margin:0; height:100%; background:transparent; color:var(--ink); font
 .gcard .tm.me img,.gcard .tm.me .ini{ box-shadow:0 0 0 2px var(--me); }
 .gcard .tm b{ display:block; font:400 16px Anton,sans-serif; letter-spacing:.03em; text-transform:uppercase; color:#fff; line-height:1.15; }
 .gcard .tm.me b{ color:var(--me); }
+.gcard .tm small.lgs{ color:#d8ccd0; font-variant-numeric:tabular-nums; }
 .gcard .tm small{ display:block; font:500 11.5px Archivo; color:var(--ink2); line-height:1.3; overflow-wrap:anywhere; }
 .gcard .tm .s{ font:400 26px Anton,sans-serif; color:#d8ccd0; text-align:right; font-variant-numeric:tabular-nums; }
 .gcard .tm .s.lead{ color:#fff; }
@@ -126,15 +127,18 @@ if (!ok || !window.THREE){ fail(); hudOnly(); return; }
 
 /* ---------------- layout: x through the rounds, z down the seeds ---------------- */
 // seed pylons, round 1 (wks 14-15), round 2 (wks 16-17), the trophy and the pot
-const XP = -15, XR1 = -8, X2 = 0, XD = 8;
+const XP = -15, XR1 = -8, X2 = 0, XD = 8, TAGX_PH = 7.2;
 const ZS = [-11, -9, -5.5, -3.5, 1.5, 3.5, 7, 9];
 const ROWZ = {}; D.semis.concat(D.pairs).forEach((p, i) => p.forEach((n, j) => ROWZ[n] = ZS[i * 2 + j]));
 const R1 = ['sf1', 'sf2', 'c1', 'c2'], R2 = ['title', 'third', 'cfinal', 'seventh'];
 R1.forEach(k => { const g = G[k]; g.x = XR1; g.z = (ROWZ[g.pa_seed] + ROWZ[g.pb_seed]) / 2; });
 // each side's final sits nearer its first semi, the placing game nearer the second: the ways in cross once, midway
 G.title.x = G.third.x = G.cfinal.x = G.seventh.x = X2;
-G.title.z = G.sf1.z + .75; G.third.z = G.sf2.z - .75;
-G.cfinal.z = G.c1.z + .75; G.seventh.z = G.c2.z - .75;
+// (on phone the camera looks along x, so round 2's two chips sit side by side across the screen: there each final
+// sits just outside its first semi and the placing game outside the second, far enough apart that they never touch)
+const R2DZ = PHONE ? -.6 : .75;
+G.title.z = G.sf1.z + R2DZ; G.third.z = G.sf2.z - R2DZ;
+G.cfinal.z = G.c1.z + R2DZ; G.seventh.z = G.c2.z - R2DZ;
 const CHZ = G.title.z, PZ = G.cfinal.z, MIDZ = (ZS[3] + ZS[4]) / 2;
 
 /* ---------------- helpers ---------------- */
@@ -146,6 +150,9 @@ const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const BLUE = 0x578ed5, CRIM = 0xfb0849, ME_C = 0xffd400, CUP = 0xf0c35e;
 const sideHex = side => side === 'W' ? '#578ed5' : '#fb0849';
 const show = (lod, side, key) => { lod = lod || ''; if (lod.startsWith('only:')) return key === lod.slice(5); return lod !== 'min' && lod !== 'no' + side; };
+// which bracket a take is about: 'W' (the title), 'L' (the Chase) or null (both)
+const lodSide = lod => { lod = lod || ''; if (lod === 'nochase') return 'W'; if (lod === 'nochamp') return 'L';
+  if (lod.startsWith('only:') && G[lod.slice(5)]) return G[lod.slice(5)].side; return null; };
 const isLive = g => g.state === 'live' || g.state === 'final';
 function canvasTex(w, h, draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; }
@@ -299,7 +306,7 @@ function bannerTex(l1, l2, col, ink){ return canvasTex(760, 210, (c, W) => {
 function buildScene(mode){
   const scene = new THREE.Scene(), over = new THREE.Scene();
   world(scene);
-  const ticks = [], picks = [], keep = [];
+  const ticks = [], picks = [], keep = [], edge = [];
   const fm = [];
   if (mode === 'desk'){
     fm.push(floorText(scene, 'THE TITLE', 2.6, MIDZ - 1.2, 8, '#578ed5'));
@@ -326,7 +333,7 @@ function buildScene(mode){
     const b = neonBox(col, 1.05, 1.05); b.position.set(XP, 0, z); b.scale.y = .001; scene.add(b);
     const f = sprite(faceTex(n), 1.32, 1.32); over.add(f);
     const pl = mode === 'desk' ? sprite(plateTex(n, true), 5.6, .952) : sprite(plateTex(n), 2.7, .945); pl.userData.cap = 1.1;
-    over.add(pl); keep.push(pl);
+    over.add(pl); keep.push(pl); edge.push(pl, f);
     const stag = oi % 2;
     const d0 = .25 + oi * .09;
     ticks.push((t, lod) => { const k = seg(t, d0, .9), h = .62 * (k < 1 ? (1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2)) : 1);
@@ -362,7 +369,9 @@ function buildScene(mode){
   const tagT = (txt, x, z, side) => { const col = sideHex(side); const s = sprite(canvasTex(460, 110, (c, W, H) => boxLabel(c, txt, W / 2, H / 2, 64, '#fff', '#000', W - 30)), 3.0, .72);
     s.position.set(x, .3, z); over.add(s); keep.push(s);
     ticks.push((t, lod) => { s.material.opacity = seg(t, 4.4, .5); s.visible = show(lod, side === 'W' ? 'champ' : 'chase'); }); void col; };
-  tagT(D.tags.third, X2 + 4.8, G.third.z, 'W'); tagT(D.tags.seventh, X2 + 4.8, G.seventh.z, 'L');
+  // on phone the camera looks along x, so a tag right behind its game's chip would hide behind it: stand it further back
+  const TX = mode === 'desk' ? X2 + 4.8 : X2 + TAGX_PH;
+  tagT(D.tags.third, TX, G.third.z, 'W'); tagT(D.tags.seventh, TX, G.seventh.z, 'L');
   // a white light running each live game's lines
   cycles.forEach(c => { const geoCycle = c.r.wall.clone();
     const m = new THREE.Mesh(geoCycle, new THREE.MeshBasicMaterial({color:c.color, transparent:true, opacity:.6, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false}));
@@ -385,6 +394,8 @@ function buildScene(mode){
     const w = known ? 4.5 : 4.8;
     const h = known ? w * 250 / 640 : w * 280 / 720;
     const ch = sprite(tex, w, h); over.add(ch); keep.push(ch);
+    // a phone take stands far enough back that round 2's chips (side by side across the screen) would grow into each other
+    if (mode === 'phone' && !r1) ch.userData.cap = 1.12;
     const lift = r1 ? 1.55 : 1.7;
     const pos = new THREE.Vector3(g.x, lift, g.z);
     nd.beam.scale.y = lift - .55; nd.beam.position.y = (lift - .55) / 2;
@@ -406,7 +417,9 @@ function buildScene(mode){
   ticks.push((t, lod) => { const k = seg(t, 4.6, 1.2), h = 2.1 * ease(k); mono.scale.y = Math.max(.001, h);
     cup.position.set(XD, h + .05, CHZ); cup.rotation.y = STILL ? .6 : t * .6; cup.visible = k > 0;
     rings.forEach((r, i) => { const u = ((STILL ? 0 : t * .25) + i / 3) % 1; r.position.set(XD, u * (h + 2.1), CHZ); r.material.opacity = Math.sin(u * Math.PI) * .6 * k; r.scale.setScalar(1 - u * .35); });
-    monoLab.position.set(XD, h + 3.25, CHZ); monoLab.material.opacity = seg(t, 5.3, .6); monoLab.visible = show(lod, 'champ'); });
+    monoLab.position.set(XD, h + 3.25, CHZ); monoLab.material.opacity = seg(t, 5.3, .6); monoLab.visible = show(lod, 'champ', 'title');
+    // on phone a Chase take keeps the trophy out of the edge of its frame
+    if (mode === 'phone'){ const on = lodSide(lod) !== 'L'; mono.visible = cup.visible = pad.visible = on && k > 0; rings.forEach(r => r.visible = on); } });
   picks.push({p:() => monoLab.position, game:'title'});
 
   // the FAAB pot: a glass jar of coins, as many as the pot is big
@@ -425,28 +438,49 @@ function buildScene(mode){
   const potLab = sprite(bannerTex(D.pot.l1, D.pot.l2, '#fb0849', '#1a0208'), 4.3, 1.19); over.add(potLab); keep.push(potLab);
   ticks.push((t, lod) => { const k = ease(seg(t, 4.6, 1.1)); stand.scale.y = Math.max(.001, .5 * k); jar.position.y = .5 * k; jar.scale.setScalar(Math.max(.001, k));
     coins.rotation.y = STILL ? .4 : t * .4;
-    potLab.position.set(PX, 3.9 + .5 * k, PZ); potLab.material.opacity = seg(t, 5.3, .6); potLab.visible = show(lod, 'chase'); });
+    potLab.position.set(PX, 3.9 + .5 * k, PZ); potLab.material.opacity = seg(t, 5.3, .6); potLab.visible = show(lod, 'chase', 'cfinal');
+    if (mode === 'phone'){ const on = lodSide(lod) !== 'W'; jar.visible = stand.visible = ppad.visible = on; } });
   picks.push({p:() => potLab.position, game:'cfinal'});
 
-  return {scene, over, ticks, picks, keep};
+  return {scene, over, ticks, picks, keep, edge};
 }
 
 /* ---------------- camera takes ---------------- */
 const mineG = D.mineKey ? G[D.mineKey] : null;
 const mx = mineG ? mineG.x : XR1, mz = mineG ? mineG.z : 0;
 const TZ = (ZS[0] + ZS[7]) / 2;
+/* phone takes look across the bracket (the seeds run left to right), so a portrait screen is narrow for them: each
+   names the points that must stay in frame - plates, faces, game chips, the trophy or the pot, the placing tag - and
+   mount() pulls the camera in until they just fit between the ticker strip and the weeks (or an open game card) */
+const zsOf = seeds => seeds.map(n => ROWZ[n]);
+const span = (zs, x0, x1, top) => [Math.min(...zs) - 1.6, Math.max(...zs) + 1.6].flatMap(z => [[x0, 0, z], [XP, 2.2, z], [x1, top, z]]);
+const chipPts = (x, y, z, hw) => [[x, y + .5, z - hw], [x, y + .5, z + hw], [x, y - .5, z]];
+const sideFit = side => side === 'W'
+  ? span(zsOf(D.semis.flat()), XP - 4.6, X2 + .8, 2.7).concat(chipPts(X2, 1.7, G.title.z, 2.6), chipPts(X2, 1.7, G.third.z, 2.6),
+      [[XD, 6.1, CHZ], [XD, 0, CHZ + 2.2], [XD, 0, CHZ - 2.2], [X2 + TAGX_PH + 1, .6, G.third.z]])
+  : span(zsOf(D.pairs.flat()), XP - 4.6, X2 + .8, 2.7).concat(chipPts(X2, 1.7, G.cfinal.z, 2.6), chipPts(X2, 1.7, G.seventh.z, 2.6),
+      [[XD, 5.3, PZ], [XD, 0, PZ + 2.2], [XD, 0, PZ - 2.2], [X2 + TAGX_PH + 1, .6, G.seventh.z]]);
+const wholeFit = [ZS[0] - 1.2, ZS[7] + 1.2].flatMap(z => [[XP - 4, 0, z], [XP, 2.2, z]]).concat([[XD, 4.4, CHZ], [XD, 4.4, PZ], [XD, 0, CHZ - 2], [XD, 0, PZ + 2]]);
+const gameFit = key => { const g = G[key];
+  if (R1.indexOf(key) >= 0) return span(zsOf([g.pa_seed, g.pb_seed]), XP - 4.6, g.x + .6, 2.5).concat(chipPts(g.x, 1.55, g.z, 2.5));
+  const out = chipPts(g.x, 1.7, g.z, 2.7).concat([[g.x - 1.2, 0, g.z - 1.4], [g.x + 1.2, 0, g.z + 1.4]]);
+  if (key === 'title') out.push([XD, 6.1, CHZ], [XD, 0, CHZ + 2.2]);
+  if (key === 'cfinal') out.push([XD, 5.3, PZ], [XD, 0, PZ + 2.2]);
+  if (key === 'third' || key === 'seventh') out.push([X2 + TAGX_PH + 1, .6, g.z]);
+  return out; };
 const TAKES = {
   desk:{
-    whole:{p:[-5.4, 31, TZ + 28.5], t:[-5.4, 0, TZ - .3], fov:34},
+    // stood back far enough that the trophy's banner clears the take buttons and the Chase's last seed the weeks row
+    whole:{p:[-5.4, 33, TZ + 30], t:[-5.4, 0, TZ - 1.1], fov:34},
     title:{p:[-5.4, 18, CHZ + 2.7 + 21], t:[-5.4, .5, CHZ + 1.8], fov:42, lod:'nochase'},
     chase:{p:[-5.4, 18, PZ + 2.7 + 21], t:[-5.4, .5, PZ + 1.8], fov:42, lod:'nochamp'},
     mine:{p:[mx - 4.2, 15.5, mz + 14.5], t:[mx - 4.2, .5, mz - 3.2], fov:42, lod:mineG && mineG.side === 'W' ? 'nochase' : 'nochamp'},
   },
   phone:{
-    whole:{p:[-38, 47, TZ], t:[-6, 0, TZ], fov:40, lod:'min'},
-    title:{p:[-34, 21, (ZS[0] + ZS[3]) / 2], t:[-4, .5, (ZS[0] + ZS[3]) / 2], fov:44, lod:'nochase'},
-    chase:{p:[-34, 21, (ZS[4] + ZS[7]) / 2], t:[-4, .5, (ZS[4] + ZS[7]) / 2], fov:44, lod:'nochamp'},
-    mine:{p:[mx - 24, 15, mz], t:[mx - 1, .5, mz], fov:44, lod:'only:' + (D.mineKey || '')},
+    whole:{p:[-38, 47, TZ], t:[-6, 0, TZ], fov:40, lod:'min', fit:wholeFit},
+    title:{p:[-34, 21, (ZS[0] + ZS[3]) / 2], t:[-4, .5, (ZS[0] + ZS[3]) / 2], fov:44, lod:'nochase', fit:sideFit('W')},
+    chase:{p:[-34, 21, (ZS[4] + ZS[7]) / 2], t:[-4, .5, (ZS[4] + ZS[7]) / 2], fov:44, lod:'nochamp', fit:sideFit('L')},
+    mine:{p:[mx - 24, 15, mz], t:[mx - 1, .5, mz], fov:44, lod:'only:' + (D.mineKey || ''), fit:mineG && gameFit(D.mineKey)},
   },
 };
 const TAKE_NAMES = [['whole', 'Whole bracket'], ['title', 'The title'], ['chase', 'The Chase']].concat(mineG ? [['mine', 'Your game']] : []);
@@ -471,15 +505,30 @@ function mount(stage, mode, opts){
   const takes = TAKES[mode];
   let take = opts.take && takes[opts.take] ? opts.take : 'whole';
   let lod = takes[take].lod;
-  const pose = v => ({p:up3(v.p), t:up3(v.t), fov:v.fov});
+  // a phone take with fit points keeps its look direction and finds the nearest distance where every point fits the
+  // frame for this stage's aspect (small side margins, clear of the ticker strip above and the weeks row or an open
+  // game card below), then lens-shifts the view (sy, in NDC) so the points sit centred in that free band
+  const fc = new THREE.PerspectiveCamera();
+  const hudH = sel => { const el = stage.querySelector(sel); return el ? el.offsetHeight : 0; };
+  function fitPose(P, pts, below){ const dir = P.p.clone().sub(P.t).normalize(), V = pts.map(up3), H = stage.clientHeight;
+    const top = 1 - 2 * (hudH('.tk-strip') + 10) / H, bot = -1 + 2 * ((below || hudH('.hud.bl') + 8) + 10) / H;
+    fc.fov = P.fov; fc.aspect = stage.clientWidth / H; fc.updateProjectionMatrix();
+    const spread = d => { fc.position.copy(P.t).addScaledVector(dir, d); fc.lookAt(P.t); fc.updateMatrixWorld();
+      let y0 = 9, y1 = -9, ok = true; V.forEach(v => { const s = v.clone().project(fc); ok = ok && s.z < 1 && Math.abs(s.x) <= .93; y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); });
+      return {ok:ok && y1 - y0 <= top - bot, y0, y1}; };
+    let lo = 6, hi = 90;
+    for (let i = 0; i < 22; i++){ const d = (lo + hi) / 2; if (spread(d).ok) hi = d; else lo = d; }
+    const f = spread(hi); P.p.copy(P.t).addScaledVector(dir, hi); P.sy = (top + bot) / 2 - (f.y0 + f.y1) / 2; P.fitted = true; return P; }
+  const pose = (v, below) => { const P = {p:up3(v.p), t:up3(v.t), fov:v.fov, sy:0, fitted:false}; return (mode === 'phone' && v.fit) ? fitPose(P, v.fit, below) : P; };
   let to = pose(takes[take]);
   const fly = pose(takes[take]);
   fly.p.sub(fly.t).applyAxisAngle(new THREE.Vector3(0, 1, 0), mode === 'desk' ? -.75 : .6).multiplyScalar(1.7).add(fly.t); fly.p.y += 10;
   let from = STILL ? pose(takes[take]) : fly, k0 = 0, kDur = 3.6;
   let yaw = 0, pitch = 0, drag = null, t0 = performance.now(), raf = 0, on = false, lastT = 0;
-  const go = (v, dur) => { from = curPose(lastT); to = v; k0 = lastT; kDur = STILL ? 0.0001 : (dur || 1.5); };
+  const go = (v, dur) => { from = STILL ? v : curPose(lastT); to = v; k0 = lastT; kDur = STILL ? 0.0001 : (dur || 1.5); };
   function curPose(t){ const k = easeIO(clamp01((t - k0) / kDur));
-    return {p:from.p.clone().lerp(to.p, k), t:from.t.clone().lerp(to.t, k), fov:from.fov + (to.fov - from.fov) * k}; }
+    return {p:from.p.clone().lerp(to.p, k), t:from.t.clone().lerp(to.t, k), fov:from.fov + (to.fov - from.fov) * k,
+      sy:(from.sy || 0) + ((to.sy || 0) - (from.sy || 0)) * k, pl:(from.fitted ? 1 : pull()) + ((to.fitted ? 1 : pull()) - (from.fitted ? 1 : pull())) * k}; }
   // a portrait screen pulls the camera back until the whole take fits
   const pull = () => mode === 'phone' ? Math.min(1.5, Math.max(1, .62 / (stage.clientWidth / stage.clientHeight))) : Math.min(1.6, Math.max(1, 1.9 / (stage.clientWidth / stage.clientHeight)));
   // over-scene labels keep a readable size however far back they stand
@@ -488,17 +537,24 @@ function mount(stage, mode, opts){
     s.scale.set(s.userData.base[0] * k, s.userData.base[1] * k, 1); }); }
   function place(t){ const P = curPose(t);
     const drift = STILL ? 0 : Math.sin(t * .13) * .05;
-    const v = P.p.clone().sub(P.t).multiplyScalar(pull());
+    const v = P.p.clone().sub(P.t).multiplyScalar(P.pl);
     v.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw + drift);
     const side = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0, 1, 0)).normalize();
     v.applyAxisAngle(side, pitch);
-    cam.position.copy(P.t).add(v); cam.fov = P.fov; cam.updateProjectionMatrix(); cam.lookAt(P.t); }
+    cam.position.copy(P.t).add(v); cam.fov = P.fov; cam.updateProjectionMatrix(); cam.lookAt(P.t);
+    if (P.sy){ cam.projectionMatrix.elements[9] -= P.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); } }
+  // a close take can leave a seed's plate or face half off the side of the frame: drop it rather than show it cut
+  const pv = new THREE.Vector3(), pr = new THREE.Vector3();
+  function clipEdge(){ cam.updateMatrixWorld(); const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    W.edge.forEach(s => { if (!s.visible) return; const hw = s.scale.x / 2;
+      pv.copy(s.position).addScaledVector(right, -hw).project(cam); pr.copy(s.position).addScaledVector(right, hw).project(cam);
+      if (Math.min(pv.x, pr.x) < -1.01 || Math.max(pv.x, pr.x) > 1.01) s.visible = false; }); }
   function render(){ r.autoClear = true; comp ? comp.render() : r.render(W.scene, cam);
     r.autoClear = false; r.clearDepth(); r.render(W.over, cam); r.autoClear = true; }
   function frame(now){
     const t = STILL ? 9 : ((now || performance.now()) - t0) / 1000; lastT = t;
     if (!drag && !STILL){ yaw *= .992; pitch *= .992; }
-    place(t); W.ticks.forEach(f => f(t, lod, cam)); keepSize(); render();
+    place(t); W.ticks.forEach(f => f(t, lod, cam)); keepSize(); clipEdge(); render();
     if (on && !STILL && !document.hidden) raf = requestAnimationFrame(frame);
   }
   const setTake = name => { take = name; lod = takes[name].lod; go(pose(takes[name])); card(null);
@@ -509,9 +565,11 @@ function mount(stage, mode, opts){
     opts.buttons.forEach(b => b.classList.toggle('on', b.dataset.take === take)); if (STILL) frame(); }
   const card = opts.card;
   function focusGame(key){ const g = G[key];
-    const v = mode === 'desk' ? {p:[g.x - 3.2, 15.5, g.z + 15.5], t:[g.x - 3.2, .5, g.z - 2.4], fov:40} : {p:[g.x - 24, 15, g.z], t:[g.x, .5, g.z], fov:42};
-    lod = mode === 'phone' ? 'only:' + key : g.side === 'W' ? 'nochase' : 'nochamp'; go(pose(v), 1.3);
-    card(key, mode === 'desk' ? 'r' : ''); opts.buttons.forEach(b => b.classList.remove('on')); if (STILL) frame(); }
+    const v = mode === 'desk' ? {p:[g.x - 3.2, 15.5, g.z + 15.5], t:[g.x - 3.2, .5, g.z - 2.4], fov:40} : {p:[g.x - 24, 15, g.z], t:[g.x, .5, g.z], fov:42, fit:gameFit(key)};
+    lod = mode === 'phone' ? 'only:' + key : g.side === 'W' ? 'nochase' : 'nochamp';
+    // the card opens first: on phone it sits along the bottom, so the fitted view keeps clear of its height
+    card(key, mode === 'desk' ? 'r' : ''); const gc = stage.querySelector('.gcard');
+    go(pose(v, mode === 'phone' && gc ? gc.offsetHeight + 8 : 0), 1.3); opts.buttons.forEach(b => b.classList.remove('on')); if (STILL) frame(); }
   let down = null;
   stage.addEventListener('pointerdown', e => { if (e.target !== r.domElement) return; down = {x:e.clientX, y:e.clientY};
     drag = {x:e.clientX, y:e.clientY, yaw, pitch}; try { r.domElement.setPointerCapture(e.pointerId); } catch(_){} r.domElement.style.cursor = 'grabbing'; });
@@ -550,8 +608,8 @@ function gameCard(el){
     el.classList.toggle('r', side === 'r'); el.classList.toggle('l', side === 'l');
     let h = `<button class="x" aria-label="Close">×</button><div class="k">${g.round} · ${g.wks}</div>`;
     if (g.a && g.b){ const a = parseFloat(g.sa), b = parseFloat(g.sb);
-      [[g.a, g.sa, a > b], [g.b, g.sb, b > a]].forEach(([n, s, lead]) => {
-        h += `<div class="tm${S[n].me ? ' me' : ''}">${img(n)}<div><b>${n} · ${S[n].name}${S[n].me ? ' (you)' : ''}</b><small>${S[n].team ? S[n].team + ' · ' : ''}${S[n].rec}</small></div><div class="s${lead ? ' lead' : ''}">${s}</div></div>`; });
+      [[g.a, g.sa, a > b, g.la], [g.b, g.sb, b > a, g.lb]].forEach(([n, s, lead, legs]) => {
+        h += `<div class="tm${S[n].me ? ' me' : ''}">${img(n)}<div><b>${n} · ${S[n].name}${S[n].me ? ' (you)' : ''}</b><small>${S[n].team ? S[n].team + ' · ' : ''}${S[n].rec}</small>${legs ? `<small class="lgs">${legs}</small>` : ''}</div><div class="s${lead ? ' lead' : ''}">${s}</div></div>`; });
       h += `<div class="pj">${g.pj}</div>`; }
     else if (g.from && g.from.length){ h += `<div class="pr">` + g.from.map(gr => `<span class="gp">${gr.map(n => img(n)).join('')}<i>${groupTxt(gr)}</i></span>`).join('') + `</div>`; }
     h += `<div class="pf"><span>WIN</span>${g.plays}</div>` + (g.note ? `<div class="pf"><span class="lo">LOSE</span>${g.note}</div>` : '');

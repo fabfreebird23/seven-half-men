@@ -3283,6 +3283,11 @@ def render_week(leaf=None):
 # halfmen/playoff_home.py (Sleeper's own brackets, played out). This league's
 # format, not B&B's: 1 v 4 and 2 v 3 for the title, 5 v 8 and 6 v 7 in the
 # Chase, every round two weeks on the two-week total.
+# It follows the real NFL week (playoff_home.nfl_week), from the last
+# regular-season week through the week after the final. Preview any time
+# with ?playoffs=1, or ?po_week=N to see week N (the weeks before it that
+# haven't been played yet count at their projections); ?playoffs=0 turns
+# it off.
 _PO_TITLES = {"sf1": "Semifinal", "sf2": "Semifinal", "title": "The final", "third": "3rd-place game",
               "c1": "The Chase &middot; round 1", "c2": "The Chase &middot; round 1",
               "cfinal": "The Chase final", "seventh": "7th-place game"}
@@ -3293,11 +3298,25 @@ _PO_DEST = {"sf": ("the final", "the 3rd-place game"), "title": ("champion", "ru
 _PO_PLACE = {1: "Champion", 2: "Runner-up", 3: "3rd", 4: "4th", 5: "Chase winner", 6: "6th", 7: "7th", 8: "8th"}
 
 
+def _po_week():
+    """(the week the playoff Home shows, the real NFL week), or None for the
+    regular Home. Never raises."""
+    try:
+        q = st.query_params
+        lo, hi = playoff_home.playoff_window(LG)
+        nfl = playoff_home.nfl_week()
+        wk = playoff_home.home_week(nfl, lo, hi, q.get("po_week"), q.get("playoffs"))
+    except Exception:          # noqa: BLE001
+        return None
+    return None if wk is None else (wk, nfl)
+
+
 @st.cache_data(ttl=180, show_spinner=False)
-def get_playoff_home(cur: int):
-    """Both brackets simulated from today (cached three minutes)."""
+def get_playoff_home(cur: int, played: int = 0):
+    """Both brackets simulated from week `cur` (cached three minutes);
+    `played` is the real NFL week, for a preview of a later one."""
     order = [r["owner_id"] for r in season.standings()]
-    return playoff_home.bracket_state(LG, SEASON, cur, order, n_sims=12000)
+    return playoff_home.bracket_state(LG, SEASON, cur, order, n_sims=12000, played=played or None)
 
 
 def _po_money() -> dict:
@@ -3687,6 +3706,12 @@ def _po_hero_data(state: dict, money: dict) -> dict:
         if g["a"] and g["b"]:
             pa = g["p_a"] if g["p_a"] is not None else 50.0
             e["chip"] = ("YOUR GAME" if k == mine else chip_lab[k]) + f' · {sd(g["a"])} V {sd(g["b"])}'
+            # each team's legs for the tapped-game card: "wk 14 live 7.5 · wk 15 proj 131"
+            leg_txt = lambda side: " · ".join(  # noqa: E731
+                f'wk {l["week"]} ' + (f'{l[side][1]:.1f}' if l[side][0] == "final" else
+                                      f'live {l[side][1]:.1f}' if l[side][0] == "live" else f'proj {l[side][1]:.0f}')
+                for l in g["legs"])
+            e["la"], e["lb"] = leg_txt("a"), leg_txt("b")
             if g["state"] == "future":
                 e["sa"], e["sb"] = f'{g["proj_a"]:.0f}', f'{g["proj_b"]:.0f}'
                 e["line"] = f"PROJECTED · WIN {pa:.0f}–{100 - pa:.0f}%"
@@ -3723,6 +3748,9 @@ def _po_hero_data(state: dict, money: dict) -> dict:
     else:
         title = f"7½ MEN <em>•</em> {SEASON} PLAYOFFS <em>•</em> <b>WK {cur}</b> OF {rounds[-1][-1]}"
         sub = labels.get(cur, "")
+    if state.get("preview"):
+        title += " <em>•</em> <b>PREVIEW</b>"
+        sub = "unplayed weeks counted at their projections"
     chips = []
     if h["reg_champ"]:
         chips.append({"seed": sd(h["reg_champ"]), "label": "Reg-season champ",
@@ -3763,12 +3791,12 @@ def _po_hero_html(state: dict, money: dict) -> str:
         return ""
 
 
-def _render_playoff_home(cur: int) -> bool:
+def _render_playoff_home(cur: int, played: int = 0) -> bool:
     """Home in playoff mode. False when it's not the playoffs yet (or
     anything fails), so Home shows the week's set instead."""
     try:
-        state = get_playoff_home(cur)
-        if not state:
+        state = get_playoff_home(cur, played)
+        if not state or not state.get("games"):
             return False
         money = _po_money()
         hero = _po_hero_html(state, money)
@@ -3792,6 +3820,8 @@ def _render_playoff_home(cur: int) -> bool:
         head, cap = 'If the season ended <span class="g">today</span>', "projected seeds"
     elif state["round"] == 0:
         head, cap = 'This <span class="g">round</span>', f"the semis + Chase round 1 &middot; wks {rounds[0][0]}&ndash;{rounds[0][-1]}"
+    elif all(state["games"][k]["state"] == "final" for k in ("title", "third", "cfinal", "seventh")):
+        head, cap = 'Final <span class="g">results</span>', f"the finals &middot; wks {rounds[-1][0]}&ndash;{rounds[-1][-1]}"
     else:
         head, cap = 'This <span class="g">round</span>', f"the finals &middot; wks {rounds[-1][0]}&ndash;{rounds[-1][-1]}"
     st.markdown(_ThemeShim.section_head(head, cap), unsafe_allow_html=True)
@@ -3806,6 +3836,9 @@ def _render_playoff_home(cur: int) -> bool:
              "week is two results: your opponent and the median."]
     if state["projected_seeds"]:
         notes.append("Projected seeds: the bracket locks when the last regular-season week is final.")
+    if state.get("preview"):
+        notes.append(f"Preview of week {cur}: the weeks from {played} on that haven't been played yet are counted "
+                     "at their projections, so the results above are made up. Drop ?po_week to see the real week.")
     notes.append("Every playoff round is two weeks, decided on the two-week total; a tie goes to the higher seed. "
                  "Win % plays every remaining week out 12,000 times from each lineup's projection, with live weeks "
                  "starting from the points already scored.")
@@ -3837,7 +3870,8 @@ def render_home(leaf=None):
     # finish pays); before that, the week's set: the star, the towers, the
     # week's high points
     led = ""
-    if not (cur and _render_playoff_home(cur)):
+    po = _po_week()
+    if not (po and _render_playoff_home(*po)):
         led = render_cover(cur) if has_game else ""
     render_keeper_deadline()
     if has_game:
