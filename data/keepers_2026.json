@@ -340,6 +340,55 @@
       "sub": "the week's top score",
       "week": 15
     },
+    "16": {
+      "feats": [
+        "DEVIN UP 4"
+      ],
+      "first": "Devin",
+      "headline": "Devin, 4 straight",
+      "heat": 60,
+      "kind": "streak",
+      "lines": [
+        "ISIAH'S BENCH",
+        "THE CHASE",
+        "JOSH 164"
+      ],
+      "link": "?p=home",
+      "month": "DEC 2026",
+      "n": 4,
+      "others": [
+        {
+          "headline": "Isiah's bench, 52.6",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "ISIAH'S BENCH",
+          "sub": "points his best lineup would have added"
+        },
+        {
+          "headline": "The Chase is real",
+          "link": "?p=inseason&g=playoffs&t=chase",
+          "short": "THE CHASE",
+          "sub": "Thad at 8\u201318, and a $120 pot to play for"
+        },
+        {
+          "headline": "Josh 164.4",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "JOSH 164",
+          "sub": "the week's top score"
+        },
+        {
+          "headline": "Devin, up 4",
+          "link": "?p=home",
+          "short": "DEVIN UP 4",
+          "sub": "the biggest climb on his draft seed"
+        }
+      ],
+      "owner": "1254567796231114752",
+      "pf": "1822",
+      "rec": "18\u20138",
+      "short": "DEVIN ON FIRE",
+      "sub": "4 head-to-head wins in a row",
+      "week": 16
+    },
     "2": {
       "first": "Clayton",
       "headline": "Clayton's bench, 46.2",
