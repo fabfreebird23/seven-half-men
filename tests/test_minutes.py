@@ -43,6 +43,6 @@ def test_the_minutes_render_nested_rather_than_flattened():
 def test_they_live_under_the_rulebook_not_in_the_nav():
     """Ten leaves was the point of the last change. The minutes ride along on
     the Rules page rather than buying another tap."""
-    groups = re.search(r"GROUPS = \{.*?\n\}\n", SRC, re.S).group(0)
-    assert "minutes" not in groups
+    from halfmen import nav
+    assert not [p for p in nav.pages(True) + nav.pages(False) if "minutes" in (p.key + p.label).lower()]
     assert "render_minutes()" in SRC

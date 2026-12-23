@@ -182,7 +182,7 @@ def _series(**kw):
 
 def test_burndown_draws_a_line_per_team():
     svg = theme.potfill([_series(name="A"), _series(name="B")], 100, 4)
-    assert svg.count("<polyline") == 2
+    assert svg.count("<polyline") == 2 * 2, "each team once in the wide drawing and once in the phone one"
 
 
 def test_only_highlighted_lines_get_a_debt_bracket():
@@ -191,7 +191,7 @@ def test_only_highlighted_lines_get_a_debt_bracket():
     plain = theme.potfill([_series(), _series()], 100, 4)
     keyed = theme.potfill([_series(key=True), _series()], 100, 4)
     assert plain.count("<circle") == 0
-    assert keyed.count("<circle") == 1
+    assert keyed.count("<circle") == 2, "one line, in both drawings"
 
 
 def test_burndown_pads_a_short_season():

@@ -1326,7 +1326,7 @@ def _risk_td(ctx: dict, pid: str) -> str:
     r = _risk(ctx, pid)
     if r["pct"] is None:
         return '<td class="risk"><span class="rkp ok">&mdash;</span></td>'
-    lab = f'{r["label"]} ' if r["label"] else ""
+    lab = f'<i class="w">{r["label"]} </i><i class="q">{r["label"][:1]} </i>' if r["label"] else ""
     tip = r["why"] or "no injury tag — the usual in-game risk for his position"
     return f'<td class="risk" title="{tip}"><span class="rkp {r["level"]}">{lab}{r["pct"]}%</span></td>'
 
@@ -2744,8 +2744,7 @@ def _h2h_html(ctx: dict, sa: dict, sb: dict) -> str:
         d = va - vb
         w = min(100.0, abs(d) / 20 * 100)
         fill = f'<i style="width:{w:.0f}%"></i>'
-        na = _pname(pa) if pa and pa != "0" else "Empty"
-        nb = _pname(pb) if pb and pb != "0" else "Empty"
+        na, nb = _two_names(pa), _two_names(pb)
         rows.append(
             f'<div class="khs"><span class="xl-s">{slot}</span><b class="hn">{na}</b>'
             f'<b class="hp{" win" if d > 0 else ""}{"" if la else " pj"}">{va:.1f}</b>'
@@ -2754,6 +2753,15 @@ def _h2h_html(ctx: dict, sa: dict, sb: dict) -> str:
             f'<b class="hp{" win" if d < 0 else ""}{"" if lb else " pj"}{" zero" if vb == 0 else ""}">{vb:.1f}</b>'
             f'<b class="hn r">{nb}</b></div>')
     return "".join(rows)
+
+
+def _two_names(pid) -> str:
+    """The full name, and "B. Robinson" for a phone, where the full one is cut."""
+    if not pid or pid == "0":
+        return "Empty"
+    full = _pname(pid)
+    first, _, rest = full.partition(" ")
+    return f'<span class="f0">{full}</span><span class="f1">{first[:1]}. {rest}</span>' if rest else full
 
 
 def render_live() -> None:
@@ -2904,16 +2912,16 @@ def render_matchup() -> None:
     bench = sorted((p for p in sa["players"] if p not in sa["starters"] and pos_of.get(p) in gameday.SKILL),
                    key=lambda p: -ctx["proj"].get(p, 0.0))
     brows = "".join(
-        f'<tr class="{"swap" if p in flag_in else ""}"><td class="two"><b>{_pname(p)}<span class="pos">{pos_of.get(p, "")}</span></b>'
-        f'<span>{team_of.get(p, "")}</span></td>'
-        f'<td class="num mut">{gameday.game_label(ctx["games"], team_of.get(p, ""), short=True)}</td>'
-        f'{_risk_td(ctx, p)}<td class="num">{ctx["proj"].get(p, 0.0):.1f}</td>'
-        f'<td>{_START_CHIP if p in flag_in else ""}</td></tr>'
+        f'<div class="xl nb{" start" if p in flag_in else ""}"><span class="xl-s">{pos_of.get(p, "")}</span>{_ph_img(p, "xl-f")}'
+        f'<div class="xl-n"><b>{_pname(p)}{_START_CHIP if p in flag_in else ""}</b>'
+        f'<i>{team_of.get(p, "")} &middot; {gameday.game_label(ctx["games"], team_of.get(p, ""), short=True)}</i></div>'
+        + _risk_td(ctx, p).replace('<td class="risk"', '<div class="xl-r"').replace("</td>", "</div>")
+        + f'<b class="xl-p">{ctx["proj"].get(p, 0.0):.1f}</b></div>'
         for p in bench)
     st.markdown(
         f'<div class="lockline"></div><div class="wk-cols">'
         f'<div><div class="weyebrow">What to do &middot; Week {aw}</div>{_todo_html(me, adv)}'
-        f'<div class="weyebrow pad">Your bench</div><table class="dt">{brows}</table></div>'
+        f'<div class="weyebrow pad">Your bench</div><div class="kx xl-wrap">{brows}</div></div>'
         f'<div><div class="weyebrow">Your lineup as set on Sleeper</div>'
         f'{_lineup_rows(ctx, sa, flag=flag_out, show_actual=started)}</div></div>',
         unsafe_allow_html=True)
@@ -3617,13 +3625,13 @@ iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
 .por .pn small{display:block;font:500 12px Archivo,sans-serif;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plg{display:flex;gap:8px}
 .plg u{text-decoration:none;min-width:54px;text-align:right;font:700 13px Archivo,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
-.plg u small{display:block;font:600 10px Archivo,sans-serif;color:var(--dim);letter-spacing:.04em;text-transform:uppercase}
+.plg u small{display:block;font:600 12px Archivo,sans-serif;color:var(--dim)}
 .plg u.live{color:var(--acc2)}.plg u.fut{color:var(--dim)}
 .ptot{text-align:right;line-height:1.05}.ptot strong{font:400 22px 'Anton',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .por.me .ptot strong{color:#ffd400}
 .ptot small{display:block;font:500 11px Archivo,sans-serif;color:var(--ink2)}
 .por>em{font:800 13px Archivo,sans-serif;font-style:normal;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
-.por>em.adv{color:#7fd8b4;font-size:11px;letter-spacing:.06em}.por>em.out{color:var(--dim);font-size:11px;letter-spacing:.06em}
+.por>em.adv{color:#7fd8b4;font-size:12px;letter-spacing:.06em}.por>em.out{color:var(--dim);font-size:12px;letter-spacing:.06em}
 .por.lost{opacity:.6}
 .pobar{height:4px;background:var(--acc2-soft);overflow:hidden}.poc.L .pobar{background:var(--acc-soft)}
 .pobar i{display:block;height:100%;background:var(--acc2)}.poc.L .pobar i{background:var(--acc)}
@@ -3640,10 +3648,10 @@ iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
 /* what every finish is worth */
 .pold{display:grid;gap:6px;margin:10px 0}
 .pol{display:grid;grid-template-columns:150px 200px 110px minmax(0,1fr);gap:14px;align-items:center;padding:10px 14px;border-radius:4px;background:var(--card);border:1px solid var(--line)}
-.pol.p1{background:linear-gradient(90deg,rgba(240,195,94,.16),var(--card) 55%);border-color:rgba(240,195,94,.45)}
-.pol.p5{background:linear-gradient(90deg,var(--acc-soft),var(--card) 55%)}
+.pol.p1{background:var(--card);border-color:rgba(240,195,94,.45)}
+.pol.p5{background:var(--acc-soft)}
 .pol .lp b{display:block;font:400 19px 'Anton',sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--ink)}
-.pol small{display:block;font-size:11.5px;color:var(--dim)}
+.pol small{display:block;font-size:12px;color:var(--dim)}
 .pol .lc b{font:400 22px 'Anton',sans-serif;color:#f0c35e;font-variant-numeric:tabular-nums}.pol.p5 .lc b{color:var(--acc)}
 .pol .lb b{font:400 22px 'Anton',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 .pol .lw{display:flex;flex-wrap:wrap;gap:6px}
@@ -3686,7 +3694,7 @@ iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
  .pmy-g{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);padding:0 10px 10px}
  .pmy-art{height:130px}.pmy-art img.cut{height:220px}.pmy-art .cutf i.mf{width:84px;height:84px}
  .pmy-n{font-size:17px;padding:2px 7px;margin-top:-24px}.pmy-t{font-size:30px}.pmy-m b{font-size:28px}.pmy-m em{font-size:18px}
- .pmy-s small{font-size:11px}.pmy-m span,.pmy-m small{font-size:11px}.pmy-n u{display:none}
+ .pmy-s small{font-size:12px}.pmy-m span,.pmy-m small{font-size:12px}.pmy-n u{display:none}
  .por{grid-template-columns:30px minmax(0,1fr) 58px 38px;gap:4px 8px}.por .plg{grid-column:2/-1;grid-row:2;gap:14px}.por .plg u{text-align:left;min-width:0;display:flex;gap:6px;align-items:baseline}.por .plg u small{display:inline}.pomain .por i.mf{width:30px;height:30px}
  .pol{grid-template-columns:1fr 1fr 64px;gap:10px}.pol .lw{grid-column:1/-1}
  .ptr{grid-template-columns:22px minmax(0,1fr) auto;padding:7px 10px}.ptr .bls{grid-column:2/-1}
@@ -4091,7 +4099,7 @@ def render_keepers(leaf=None):
                             f"rounds banked by an <b>R{_r}</b> pick who turns into an R{_b} — "
                             "a pick that plays to its slot banks nothing"), unsafe_allow_html=True)
         head = '<div class="hmx-r hd"><span>Drafted in</span>' + "".join(
-            f"<span>becomes R{b}</span>" for b in becomes_cols) + "</div>"
+            f"<span><i>Becomes </i>R{b}</span>" for b in becomes_cols) + "</div>"
         body = ""
         for r in range(1, _n + 1):
             cells = ""
@@ -4564,14 +4572,14 @@ def render_pot(leaf=None):
             st.markdown('<div class="card">%s</div>' % theme.burndown(
                 series, int(fr["budget"]), WEEKS), unsafe_allow_html=True)
             st.markdown(
-                '<div class="tiny" style="margin-top:8px">The gap between a line and the ceiling in '
-                'the final week <em>is</em> the bill. Flat lines are the tell.</div>',
+                '<div class="tiny" style="margin-top:8px">The height of a line in the final week '
+                '<em>is</em> the bill. A flat stretch is a week nobody bid.</div>',
                 unsafe_allow_html=True)
         else:
             st.markdown(
                 '<div class="banner">Nothing to plot yet \u2014 waivers open in week 2. From then on '
-                'this draws every team\'s cumulative spend against the $%d ceiling, and the gap '
-                'above your line at week %d is what you will owe.</div>' % (
+                'this draws every team\'s cumulative spend against the $%d ceiling, and the '
+                'height of your line at week %d is what you will owe.</div>' % (
                     int(fr["budget"]), WEEKS), unsafe_allow_html=True)
 
     # Settlement is where the burn-down ends up; two views of one pot.
@@ -5087,8 +5095,7 @@ def render_draft(leaf=None):
         st.markdown(
             '<div class="card" style="margin-top:12px"><div class="eyebrow">What a pick here '
             'buys you</div>%s</div>' % "".join(
-                '<div class="wr" style="display:grid;grid-template-columns:190px 90px 1fr;'
-                'gap:14px;padding:10px 0;border-top:1px solid var(--line);align-items:baseline">'
+                '<div class="buys">'
                 '<div style="font-size:13.5px;color:var(--ink2)">%s</div>'
                 '<div style="font-family:var(--f-display);font-weight:800;font-size:21px;'
                 'color:var(--acc)">%s</div><div class="tiny">%s</div></div>' % (a, b, c)
@@ -5126,8 +5133,9 @@ def render_draft(leaf=None):
         _mine = owned_by.get(VIEW, Counter())
         _missing = [r for r in range(1, rounds_n + 1) if _mine.get(r, 0) <= 0]
         _extra = [r for r in range(1, rounds_n + 1) if _mine.get(r, 0) > 1]
+        theme.bar("Draft capital", "every pick for the %d draft, and who holds it" % cap_year)
         if VIEW:
-            st.markdown(_bh("ink", f"Draft capital · the {cap_year} draft"
+            st.markdown(_bh("ink", f"Your picks · the {cap_year} draft"
                             + (" · one board" if config.single_drum(cap_year) else " · veteran draft"),
                             str(sum(_mine.values())),
                             "picks you hold" + (
@@ -5261,11 +5269,12 @@ def render_lottery(leaf=None):
             t = next(d for d in today if d["owner_id"] == s_.owner_id)
             rows_.append(
                 '<div class="lotrow"><div class="lotname">%s<small>%s</small></div>'
-                '<div class="lotbars"><i style="width:%d%%;background:%s">%d balls</i>'
-                '<i style="width:%d%%;background:var(--card2)"></i></div></div>' % (
+                '<div class="lotbars"><i style="width:%d%%;background:%s">%s</i>%s</div></div>' % (
                     esc(who(s_.owner_id)), why(s_, t), s_.weight * 3,
                     "var(--dim)" if s_.locked_out else ("var(--acc2)" if s_.champion else "var(--acc)"),
-                    s_.weight, 100 - s_.weight * 3))
+                    # a short bar has no room for its own label
+                    "%d balls" % s_.weight if s_.weight >= 10 else "",
+                    "<b>%d balls</b>" % s_.weight if s_.weight < 10 else ""))
         st.markdown('<div class="card"><div class="lot">%s</div></div>' % "".join(rows_),
                     unsafe_allow_html=True)
         cut = int(config.league()["playoff_teams"])
@@ -5952,14 +5961,14 @@ _TB_CSS = """<style>
 .tbk{display:grid;gap:9px;padding:14px;border-radius:12px;background:var(--panel);border:1px solid rgba(255,255,255,.08);margin-bottom:6px}
 .tbk .sl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
 .tbk .sl span{color:var(--dim);font-variant-numeric:tabular-nums}
-.tbk .kd{margin-left:auto;font:600 10px var(--font-body,Inter);letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
+.tbk .kd{margin-left:auto;font:600 12px var(--font-body,Inter);padding:3px 8px;border-radius:999px}
 .tbk .kd.sell{background:rgba(251,8,73,.16);color:var(--acc)} .tbk .kd.want{background:rgba(106,166,240,.16);color:var(--acc2)}
 .tbk .kd.agreed{background:rgba(127,216,180,.16);color:var(--teal)}
 .tbk .pt{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;background:var(--panel2)}
 .tbk .pt img{width:64px;height:48px;object-fit:cover;object-position:top;border-radius:8px;flex:none}
 .tbk .pt b{display:block;font-family:var(--font-display);font-size:19px;text-transform:uppercase;line-height:1.1;color:var(--ink)}
-.tbk .pt small{display:block;font-size:12px;color:var(--muted)} .tbk .pt em{display:block;font-size:11.5px;color:var(--dim);font-style:normal}
-.tbk .wl{font:600 10px var(--font-body,Inter);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.tbk .pt small{display:block;font-size:12px;color:var(--muted)} .tbk .pt em{display:block;font-size:12px;color:var(--dim);font-style:normal}
+.tbk .wl{font:600 12px var(--font-body,Inter);color:var(--dim)}
 .tbk .ws{display:flex;flex-wrap:wrap;gap:6px}
 .tbk .w{font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px;background:var(--panel2);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .tbk .w.ok{background:rgba(127,216,180,.13);color:var(--teal);box-shadow:inset 0 0 0 1px rgba(127,216,180,.45)}
@@ -5968,7 +5977,7 @@ _TB_CSS = """<style>
 .tbk .ml b{color:var(--teal)} .tbk .ml.me{background:rgba(251,8,73,.1)} .tbk .ml.me b{color:var(--acc)}
 .tbk .ft{font-size:12px;color:var(--dim)}
 .tbt{display:flex;align-items:center;gap:14px;overflow-x:auto;white-space:nowrap;padding:9px 14px;border-radius:10px;
-     background:linear-gradient(90deg,var(--card2),var(--bg2));box-shadow:inset 0 0 0 1px var(--line);margin:4px 0 10px;text-decoration:none}
+     background:var(--card);box-shadow:inset 0 0 0 1px var(--line);margin:4px 0 10px;text-decoration:none}
 .tbk .pt b .kv{display:inline-block;vertical-align:middle;margin-left:8px;font:700 12px var(--font-body,Inter);letter-spacing:.02em;
   text-transform:none;padding:2px 7px;border-radius:999px;background:rgba(127,216,180,.15);color:var(--teal)}
 .tbk .pt b .kv.neg{background:rgba(255,143,163,.15);color:var(--red)}
@@ -6499,12 +6508,12 @@ def render_alerts() -> None:
     big = [x for x in adv["swaps"] if x[2] >= 3]
     if big and not items:
         i, o, g = big[0]
-        items.append("start <b>%s</b> over %s (+%.1f)" % (esc(_pname(i)), esc(_pname(o)), g))
+        items.append("Start <b>%s</b> over %s (+%.1f)" % (esc(_pname(i)), esc(_pname(o)), g))
     if not items:
         return
     st.markdown(
         '<a class="alert-strip" href="?p=inseason&g=week&t=matchup%s" target="_self">'
-        '<span>Week %d</span>%s<em>Fix it on Matchup &rarr;</em></a>' % (
+        '<span>Week %d</span><i>%s</i><em>Fix it on Matchup &rarr;</em></a>' % (
             _keep(), aw, " &middot; ".join(items[:3])), unsafe_allow_html=True)
 
 

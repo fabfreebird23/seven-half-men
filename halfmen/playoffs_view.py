@@ -21,7 +21,7 @@ CSS = """<style>
 .po-sf b.g{color:var(--teal)} .po-sf b.a{color:var(--amber)} .po-sf b.d{color:var(--red)}
 .po-sf i{font-style:normal;opacity:.75;font-size:12px}
 .po-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-width:820px}
-.po-k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.po-k{font-family:var(--mono);font-size:12px;color:var(--muted)}
 .po-seeds{display:flex;gap:6px;align-items:flex-end;height:118px;margin-top:10px}
 .po-sd{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .po-sd i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:var(--muted);opacity:.45}
@@ -46,7 +46,7 @@ CSS = """<style>
 .po-big div{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.5}
 .po-big div b{color:var(--ink)}
 .po-t{width:100%;border-collapse:collapse;font-size:13px}
-.po-t th{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:right;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.po-t th{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
 .po-t th:first-child,.po-t td:first-child{text-align:left}
 .po-t td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;color:var(--ink)}
 .po-t tr.me td{font-weight:700}
