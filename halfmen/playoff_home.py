@@ -31,17 +31,21 @@ from . import gameday, playoffs, sleeper
 def nfl_week() -> int:
     """Sleeper's NFL week - the real calendar, read fresh every half hour, so
     the playoff Home rolls into each new round on its own. 0 in the pre- and
-    off-season, or if Sleeper can't be read."""
+    off-season, or if Sleeper can't be read. The NFL's own postseason restarts
+    Sleeper's count at 1, so it reads as week 19 on: after every fantasy week,
+    never back at week 1."""
     try:
         state = sleeper.nfl_state(ttl=1800) or {}
     except Exception:          # noqa: BLE001
         return 0
-    if str(state.get("season_type") or "") in ("pre", "off"):
+    kind = str(state.get("season_type") or "")
+    if kind in ("pre", "off"):
         return 0
     try:
-        return int(state.get("week") or 0)
+        wk = int(state.get("week") or 0)
     except (TypeError, ValueError):
         return 0
+    return wk + 18 if kind == "post" and 0 < wk <= 18 else wk
 
 
 def playoff_window(league_id: str) -> Tuple[int, int]:
@@ -50,12 +54,23 @@ def playoff_window(league_id: str) -> Tuple[int, int]:
     return s["last_regular"], _round_weeks(s)[-1][-1]
 
 
+def week_line(nfl: int, lo: int, hi: int) -> str:
+    """Where the season is, for the masthead: "Week 4 of 13", "Playoffs · Week
+    16 of 17", "Playoffs · final" once the last week is over, "" before
+    kickoff."""
+    if not nfl:
+        return ""
+    if nfl <= lo:
+        return f"Week {nfl} of {lo}"
+    return f"Playoffs · Week {nfl} of {hi}" if nfl <= hi else "Playoffs · final"
+
+
 def home_week(nfl: int, lo: int, hi: int, po_week: Optional[str] = None,
               playoffs_flag: Optional[str] = None) -> Optional[int]:
     """The week the playoff Home shows, or None for the regular Home.
 
-    From the last regular-season week (projected seeds) through the week after
-    the final (the results), following the real NFL week. `?po_week=N`
+    From the last regular-season week (projected seeds) until the season closes
+    (the results stay up), following the real NFL week. `?po_week=N`
     pretends it's week N; `?playoffs=1` shows it out of season (as the first
     playoff week), `?playoffs=0` turns it off."""
     if playoffs_flag == "0":
@@ -65,8 +80,8 @@ def home_week(nfl: int, lo: int, hi: int, po_week: Optional[str] = None,
             return max(lo, min(hi + 1, int(po_week)))
         except (TypeError, ValueError):
             pass
-    if nfl and lo <= nfl <= hi + 1:
-        return nfl
+    if nfl and nfl >= lo:
+        return min(nfl, hi + 1)
     if playoffs_flag == "1":
         return lo + 1
     return None
@@ -99,7 +114,8 @@ def _week_scores(league_id: str, season: int, weeks: List[int], cur: int,
                  r2o: Dict[int, str]) -> Dict[int, Dict[str, tuple]]:
     """{week: {owner: (kind, value, sd, shown)}} for weeks that are over or
     being played. kind "final": value is the score. kind "live": value is the
-    projected final, `shown` the points so far."""
+    projected final, `shown` the points so far. kind "set": this week, before
+    its first kickoff - the lineup's projection, and no score to show yet."""
     out: Dict[int, Dict[str, tuple]] = {}
     players = sleeper.get_players() or {}
     pos_of = {str(k): (v.get("position") or "") for k, v in players.items()}
@@ -110,6 +126,7 @@ def _week_scores(league_id: str, season: int, weeks: List[int], cur: int,
         rows = sleeper.get_matchups(league_id, wk, ttl=120) or []
         games = gameday.load_week(season, wk) if wk == cur else {}
         done = wk < cur or gameday.week_complete(games)
+        kind = "live" if not games or any(g.get("state") != "pre" for g in games.values()) else "set"
         proj = {} if done else (gameday.week_projections(season, wk) or {})
         wk_out = {}
         for r in rows:
@@ -122,7 +139,7 @@ def _week_scores(league_id: str, season: int, weeks: List[int], cur: int,
             else:
                 so = gameday.side_outlook(r.get("starters") or [], r.get("players_points") or {},
                                           proj, pos_of, team_of, games)
-                wk_out[o] = ("live", so["final"], max(so["sd"], .1), so["points"])
+                wk_out[o] = (kind, so["final"], max(so["sd"], .1), so["points"])
         out[wk] = wk_out
     return out
 
@@ -141,7 +158,7 @@ def assume_projected(known: Dict[int, Dict[str, tuple]], weeks: List[int], cur: 
             k = wk.get(o)
             if k and k[0] == "final":
                 continue
-            if k:              # live: its projected final
+            if k:              # live or set: its projected final
                 v = float(k[1])
             else:
                 t = strength.get(o) or {}
@@ -253,8 +270,8 @@ def bracket_state(league_id: str, season: int, cur: int, standings: List[str],
             for w in wks:
                 ka, kb = known.get(w, {}).get(a), known.get(w, {}).get(b)
                 legs.append({"week": w,
-                             "a": (ka[0], ka[3]) if ka else ("proj", dist(a, w)[0]),
-                             "b": (kb[0], kb[3]) if kb else ("proj", dist(b, w)[0])})
+                             "a": _leg(ka, dist(a, w)[0]),
+                             "b": _leg(kb, dist(b, w)[0])})
             tot_a = sum(dist(a, w)[0] for w in wks)
             tot_b = sum(dist(b, w)[0] for w in wks)
             if rnd == 0:
@@ -310,6 +327,12 @@ def decide(a: str, b: str, tot_a: float, tot_b: float, seed_of: Dict[str, int]) 
     return a if seed_of.get(a, 99) <= seed_of.get(b, 99) else b
 
 
+def _leg(k: Optional[tuple], proj: float) -> tuple:
+    """(kind, number to show) for one team's week: its score once there is
+    one, else its projection."""
+    return (k[0], k[3]) if k and k[0] != "set" else ("proj", proj)
+
+
 def _games(wb, lb, rounds, known, dist, pct, seed_of, r1_pct) -> Dict[str, dict]:
     out: Dict[str, dict] = {}
     for offset, br, kind in ((0, wb, "W"), (4, lb, "L")):
@@ -344,8 +367,8 @@ def _games(wb, lb, rounds, known, dist, pct, seed_of, r1_pct) -> Dict[str, dict]
                 for w in wks:
                     ka, kb = known.get(w, {}).get(a), known.get(w, {}).get(b)
                     g["legs"].append({"week": w,
-                                      "a": (ka[0], ka[3]) if ka else ("proj", dist(a, w)[0]),
-                                      "b": (kb[0], kb[3]) if kb else ("proj", dist(b, w)[0])})
+                                      "a": _leg(ka, dist(a, w)[0]),
+                                      "b": _leg(kb, dist(b, w)[0])})
                 g["tot_a"] = sum(l["a"][1] for l in g["legs"] if l["a"][0] != "proj")
                 g["tot_b"] = sum(l["b"][1] for l in g["legs"] if l["b"][0] != "proj")
                 g["proj_a"] = sum(dist(a, w)[0] for w in wks)
@@ -366,6 +389,30 @@ def _games(wb, lb, rounds, known, dist, pct, seed_of, r1_pct) -> Dict[str, dict]
                               for o in (g["cands_a"] or []) + (g["cands_b"] or []) if o}
             out[key] = g
     return out
+
+
+def week_games(state: Optional[dict], week: int) -> List[dict]:
+    """The bracket games with a leg in `week` whose two teams are known, title
+    bracket first. Sleeper only fills in a playoff week's matchup_ids once the
+    round starts, so the brackets are what says who plays whom."""
+    order = ("title", "third", "sf1", "sf2", "cfinal", "seventh", "c1", "c2")
+    games = (state or {}).get("games") or {}
+    return [games[k] for k in order
+            if k in games and week in games[k]["weeks"] and games[k]["a"] and games[k]["b"]]
+
+
+def title_odds(state: Optional[dict]) -> Dict[str, dict]:
+    """{owner: {"pct": chance of the title, "alive": can still win it}} for
+    every team in either bracket, from bracket_state(): the playoff Home's own
+    numbers. A Chase team, or one beaten in the title bracket, is 0 and not
+    alive."""
+    if not state or not state.get("place"):
+        return {}
+    final = (state.get("games") or {}).get("title") or {}
+    alive = ({final["winner"]} if final.get("winner") else
+             set((final.get("cands_a") or []) + (final.get("cands_b") or [])))
+    return {o: {"pct": p.get(1, 0.0) if o in alive else 0.0, "alive": o in alive}
+            for o, p in state["place"].items()}
 
 
 def honors(games: Dict[str, dict], standings: List[str], regular_done: bool) -> dict:

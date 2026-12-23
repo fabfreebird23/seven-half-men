@@ -71,8 +71,10 @@ def _ordinal(n: int) -> str:
 
 
 def render(out: dict, me: Optional[str], name_of: Callable[[str], str], slate: Optional[dict] = None,
-           pick_team_hint: str = "") -> None:
-    """Draw the page from playoffs.outlook() (+ playoff_slate() for `me`)."""
+           pick_team_hint: str = "", bracket: bool = False) -> None:
+    """Draw the page from playoffs.outlook() (+ playoff_slate() for `me`).
+    `bracket`: the caller has already drawn the live brackets, so there is only
+    the slate left to add."""
     st.markdown(CSS, unsafe_allow_html=True)
     s, sim, teams = out["settings"], out.get("sim") or {}, out["teams"]
     pt = min(s["playoff_teams"], len(teams))
@@ -91,7 +93,9 @@ def render(out: dict, me: Optional[str], name_of: Callable[[str], str], slate: O
         facts.append((f"{pt}", "", "make the playoffs", f"of {len(teams)} teams"))
     facts.append((pw_txt, "", "Playoff weeks", "from this league's settings"))
     facts.append((str(out["weeks_left"]), "", "Weeks to play", "before the bracket"))
-    if me and mine:
+    if bracket:
+        pass
+    elif me and mine:
         # The hub draws the strip as its page hero (the .kx classes live in
         # halfmen/theme.py): your odds as the cover number, the rest in the grid
         seeds = sim.get("seeds") or []
@@ -107,7 +111,9 @@ def render(out: dict, me: Optional[str], name_of: Callable[[str], str], slate: O
             f'<span class="po-sf"><b class="{c}">{_e(v)}</b>{_e(l)}<i>{_e(sub)}</i></span>' for v, c, l, sub in facts)
             + '</div>', unsafe_allow_html=True)
 
-    if not sim:
+    if bracket:
+        pass
+    elif not sim:
         st.markdown('<div class="po-note">The regular season is over — the bracket is set.</div>'
                     if out["weeks_left"] == 0 else
                     '<div class="po-note">No remaining schedule from Sleeper yet.</div>', unsafe_allow_html=True)

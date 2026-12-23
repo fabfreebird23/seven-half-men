@@ -412,7 +412,15 @@ def _first(owner) -> str:
 # every link, and the browser remembers it so a bookmark or a fresh tab comes
 # back to the same team (render_bottom_bar). Replaces the "Viewing as" select
 # that sat under the masthead.
-theme.masthead("%d \u00b7 %s" % (SEASON, "season one" if FIRST else "offseason"),
+def _week_line() -> str:
+    """Where the season is right now, "" outside it or if Sleeper is down."""
+    try:
+        return playoff_home.week_line(playoff_home.nfl_week(), *playoff_home.playoff_window(LG))
+    except Exception:          # noqa: BLE001
+        return ""
+
+
+theme.masthead("%d \u00b7 %s" % (SEASON, _week_line() or ("season one" if FIRST else "offseason")),
                '<span class="mechip" role="button" data-toggle="bb-pop-me">'
                '<span class="av">%s</span>%s <i>&#9662;</i></span>' % (
                    _initials(VIEW), esc(team_of(VIEW))))
@@ -1438,7 +1446,8 @@ def get_week_ctx(week: int) -> dict:
     refreshing every 30s for eight phones is still one call per source.
 
     sides: {owner: {mid, starters, players, actual}}; starters are aligned
-    to `slots` the way Sleeper stores them."""
+    to `slots` the way Sleeper stores them. bracket: {owner: his playoff game
+    that week}, empty in the regular season."""
     lid = LEAGUE["sleeper_league_id"]
     games = gameday.load_week(SEASON, week)
     live = gameday.any_live(games)
@@ -1449,12 +1458,19 @@ def get_week_ctx(week: int) -> dict:
     roster_players = {r2o[int(r["roster_id"])]: [str(p) for p in (r.get("players") or [])] for r in rosters}
     slots = [s for s in (sleeper.get_league(lid).get("roster_positions") or [])
              if s not in ("BN", "IR", "TAXI")]
+    # The brackets say who plays whom in a playoff week: Sleeper leaves its
+    # matchup_ids empty until the round starts.
+    bracket = {}
+    for g in playoff_home.week_games(_bracket_now(), week):
+        bracket[g["a"]] = bracket[g["b"]] = g
+    order = list({id(g): g["key"] for g in bracket.values()}.values())
     sides = {}
     for m in rows:
         o = r2o.get(int(m.get("roster_id") or 0))
-        if not o or m.get("matchup_id") is None:
+        mid = order.index(bracket[o]["key"]) if o in bracket else m.get("matchup_id")
+        if not o or mid is None:
             continue
-        sides[o] = {"owner": o, "mid": m["matchup_id"],
+        sides[o] = {"owner": o, "mid": mid,
                     "starters": [str(p) for p in (m.get("starters") or [])],
                     "players": [str(p) for p in (m.get("players") or [])] or roster_players.get(o, []),
                     "actual": {str(k): float(v or 0) for k, v in (m.get("players_points") or {}).items()}}
@@ -1468,7 +1484,23 @@ def get_week_ctx(week: int) -> dict:
             if miss:
                 proj[pid] = round(proj[pid] * (1 - miss), 2)
     return {"week": week, "games": games, "live": live, "slots": slots, "sides": sides,
-            "proj": proj}
+            "proj": proj, "bracket": bracket}
+
+
+def _play_week() -> int:
+    """The week being played, holding on the final's last week once the season
+    is over."""
+    return min(season.current_week() or 1, playoff_home.playoff_window(LG)[1])
+
+
+def _bracket_now():
+    """The playoff Home's bracket simulation, or None outside the playoffs."""
+    try:
+        nfl = playoff_home.nfl_week()
+        lo, hi = playoff_home.playoff_window(LG)
+        return get_playoff_home(min(nfl, hi + 1), nfl) if nfl > lo else None
+    except Exception:          # noqa: BLE001 - callers fall back to their regular-season view
+        return None
 
 
 def _outlook(ctx: dict, side: dict, starters=None) -> dict:
@@ -1497,6 +1529,15 @@ def _pairs(ctx: dict, me=None) -> list:
 
 def _wp(a: dict, b: dict) -> float:
     return gameday.win_prob(a["final"], a["sd"], b["final"], b["sd"])
+
+
+def _game_wp(ctx: dict, sa: dict, a: dict, b: dict) -> float:
+    """_wp, or in the playoffs side `sa`'s chance in the whole two-week game
+    (the playoff Home's number)."""
+    g = ctx["bracket"].get(sa["owner"])
+    if not g or g["p_a"] is None:
+        return _wp(a, b)
+    return (g["p_a"] if g["a"] == sa["owner"] else 100 - g["p_a"]) / 100
 
 
 def _week_started(ctx: dict) -> bool:
@@ -2039,9 +2080,11 @@ def _recap_png(week: int, me: str) -> bytes:
         return b""
     pts = r["pts"]
     b, c, lk = r["blowout"], r["close"], r["lucky"]
-    tiles = [("Blowout", "%s by %.1f" % (_first(b["w"]), b["margin"]), "%.1f over %s" % (pts[b["w"]], _first(b["l"]))),
-             ("Nail-biter", "%s by %.1f" % (_first(c["w"]), c["margin"]),
-              "%.1f-%.1f over %s" % (pts[c["w"]], pts[c["l"]], _first(c["l"])))]
+    leg = r.get("leg")
+    tiles = [("Biggest gap" if leg else "Blowout", "%s by %.1f" % (_first(b["w"]), b["margin"]),
+              "%.1f %s %s" % (pts[b["w"]], "against" if leg else "over", _first(b["l"]))),
+             ("Closest" if leg else "Nail-biter", "%s by %.1f" % (_first(c["w"]), c["margin"]),
+              "%.1f-%.1f %s %s" % (pts[c["w"]], pts[c["l"]], "against" if leg else "over", _first(c["l"])))]
     if r["upset"]:
         u = r["upset"]
         tiles.append(("Upset", "%s over %s" % (_first(u["w"]), _first(u["l"])),
@@ -2052,9 +2095,12 @@ def _recap_png(week: int, me: str) -> bytes:
     bo = r["benchiest"]
     tiles.append(("Most left on the bench", "%s %.1f" % (_first(bo), r["bench"][bo]),
                   "what his best lineup would have added"))
-    tiles.append(("Luckiest win", "%s %.1f" % (_first(lk["w"]), pts[lk["w"]]),
-                  "%d scored more and he still won" % r["lucky_beaten"] if r["lucky_beaten"]
-                  else "the top score, no luck needed"))
+    if leg:
+        tiles.append(("Top score", "%s %.1f" % (_first(r["top"]), pts[r["top"]]), team_of(r["top"])))
+    else:
+        tiles.append(("Luckiest win", "%s %.1f" % (_first(lk["w"]), pts[lk["w"]]),
+                      "%d scored more and he still won" % r["lucky_beaten"] if r["lucky_beaten"]
+                      else "the top score, no luck needed"))
     nxt_g, _games = _gotw(week + 1)
     footer = ("This week: %s v %s, %d points of playoff odds on the line" % (
         _first(nxt_g["a"]), _first(nxt_g["b"]), nxt_g["stakes"])) if nxt_g else ""
@@ -2234,7 +2280,7 @@ def _cover_stories_more(cur: int, live: bool, rows: list, r: dict, last_reg: int
     the week they happen, whatever else did; the rest compete on heat."""
     out = []
     by = {x["owner_id"]: x for x in rows}
-    if r:
+    if r and not r.get("leg"):       # a playoff leg isn't a win, let alone a blowout
         b = r["blowout"]
         pw, pl = r["pts"][b["w"]], r["pts"][b["l"]]
         if b["margin"] >= 50:
@@ -2621,15 +2667,17 @@ def get_week_review(week: int) -> dict:
         return {}
     star = max(((pl, o, sd["actual"].get(pl, 0.0)) for o, sd in ctx["sides"].items()
                 for pl in sd["starters"] if pl and pl != "0"), key=lambda x: x[2], default=None)
-    upsets = [g for g in games if proj_tot[g["w"]] < proj_tot[g["l"]]]
+    # One leg of a two-week playoff game has no winner, so no upset or lucky win
+    leg = bool(ctx["bracket"])
+    upsets = [] if leg else [g for g in games if proj_tot[g["w"]] < proj_tot[g["l"]]]
     upset = max(upsets, key=lambda g: proj_tot[g["l"]] - proj_tot[g["w"]]) if upsets else None
     lucky = min(games, key=lambda g: pts[g["w"]])
     beaten_by = sum(1 for o in pts if pts[o] > pts[lucky["w"]])
-    return {"week": week, "pts": pts, "bench": bench,
+    return {"week": week, "pts": pts, "bench": bench, "leg": leg,
             "blowout": max(games, key=lambda g: g["margin"]),
             "close": min(games, key=lambda g: g["margin"]),
             "upset": upset, "upset_gap": proj_tot[upset["l"]] - proj_tot[upset["w"]] if upset else 0,
-            "lucky": lucky, "lucky_beaten": beaten_by,
+            "lucky": lucky, "lucky_beaten": 0 if leg else beaten_by,
             "top": max(pts, key=pts.get), "star": star,
             "benchiest": max(bench, key=bench.get)}
 
@@ -2651,9 +2699,12 @@ def _render_week_review(week: int) -> None:
                       f'<span>{esc(_first(o))}</span></div>')
     st.markdown('<div class="kx sky">' + "".join(towers) + '</div>', unsafe_allow_html=True)
     b, c, lk = r["blowout"], r["close"], r["lucky"]
-    tiles = [("Blowout", f'{_first(b["w"])} by {b["margin"]:.1f}',
+    leg = r.get("leg")
+    tiles = [("Biggest gap" if leg else "Blowout", f'{_first(b["w"])} by {b["margin"]:.1f}',
+              f'{pts[b["w"]]:.1f} to {_first(b["l"])}&rsquo;s {pts[b["l"]]:.1f}' if leg else
               f'{pts[b["w"]]:.1f} over {_first(b["l"])}', ""),
-             ("Nail-biter", f'{_first(c["w"])} by {c["margin"]:.1f}',
+             ("Closest" if leg else "Nail-biter", f'{_first(c["w"])} by {c["margin"]:.1f}',
+              f'{pts[c["w"]]:.1f} to {_first(c["l"])}&rsquo;s {pts[c["l"]]:.1f}' if leg else
               f'{pts[c["w"]]:.1f}&ndash;{pts[c["l"]]:.1f} over {_first(c["l"])}', "")]
     if r["upset"]:
         u = r["upset"]
@@ -2662,9 +2713,12 @@ def _render_week_review(week: int) -> None:
     if r["star"]:
         pid, o, v = r["star"]
         tiles.append(("Player of the week", esc(_pname(pid)), f'{v:.1f} for {_first(o)}', ""))
-    tiles.append(("Luckiest win", f'{_first(lk["w"])} {pts[lk["w"]]:.1f}',
-                  (f'{r["lucky_beaten"]} team{"s" if r["lucky_beaten"] != 1 else ""} scored more '
-                   f'and he still won' if r["lucky_beaten"] else "the week's top score, no luck needed"), ""))
+    if leg:
+        tiles.append(("Top score", f'{_first(r["top"])} {pts[r["top"]]:.1f}', esc(team_of(r["top"])), ""))
+    else:
+        tiles.append(("Luckiest win", f'{_first(lk["w"])} {pts[lk["w"]]:.1f}',
+                      (f'{r["lucky_beaten"]} team{"s" if r["lucky_beaten"] != 1 else ""} scored more '
+                       f'and he still won' if r["lucky_beaten"] else "the week's top score, no luck needed"), ""))
     # fill whole rows: 6 tiles = 3 across, 7-8 = 4 across with the last widened
     cols = 3 if len(tiles) in (3, 6) else 4
     gap = (-len(tiles)) % cols
@@ -2807,9 +2861,9 @@ def _h2h_html(ctx: dict, sa: dict, sb: dict) -> str:
 def render_live() -> None:
     st.markdown(_ThemeShim.section_head('<span class="g">Live</span>', "every matchup in the league", page=True),
                 unsafe_allow_html=True)
-    cur = season.current_week()
+    cur = _play_week()
     if not cur:
-        st.info("🏈 Live scores show up here once the season kicks off.")
+        st.info("Live scores show up here once the season kicks off.")
         return
     me = _me()
     auto = st.toggle("Auto-refresh while a game is on", value=True, key="live_auto")
@@ -2847,7 +2901,8 @@ def render_live() -> None:
         cards = []
         for i, (sa, sb) in enumerate(pairs):
             a, b = _outlook(ctx, sa), _outlook(ctx, sb)
-            wp = _wp(a, b)
+            wp = _game_wp(ctx, sa, a, b)
+            g = ctx["bracket"].get(sa["owner"])
             mine = me is not None and sa["owner"] == me
             gm = by_pair.get(frozenset((sa["owner"], sb["owner"])))
             if gm:
@@ -2877,14 +2932,22 @@ def render_live() -> None:
                        f'<b class="flb">{_flap(o["points"], old)}{gain}</b>'
                        f'<i>proj {o["final"]:.0f} &middot; {o["left"]} to play</i></div>')
                 return f'<div class="mm-s {cls}">' + (img + txt if cls == "a" else txt + img) + '</div>'
+            if g:
+                before = [l for l in g["legs"] if l["week"] < cur]
+                carry = tuple(sum(l[k][1] for l in before)
+                              for k in (("a", "b") if g["a"] == sa["owner"] else ("b", "a")))
+                cards.append(f'<div class="weyebrow pad">{_PO_TITLES[g["key"]]} &middot; '
+                             f'leg {len(before) + 1} of {len(g["legs"])}'
+                             + (f' &middot; {carry[0]:.1f}&ndash;{carry[1]:.1f} coming in' if before else "") + '</div>')
             cards.append(
                 f'<div class="mm{" me" if mine else ""}">{half(sa, a, "a")}'
                 f'<div class="mm-m"><b>{wp * 100:.0f}<sup>%</sup></b><div class="mm-bar"><i style="width:{wp * 100:.0f}%"></i></div></div>'
                 f'{half(sb, b, "b")}</div>' + stake_html
                 + (f'<div class="weyebrow pad">Your matchup &middot; slot by slot</div>{_h2h_html(ctx, sa, sb)}' if mine else ""))
         st.markdown('<div class="kx">' + "".join(cards) + '</div>', unsafe_allow_html=True)
-        if not me:
-            st.caption("Pick your team (masthead, top right) to see your matchup slot by slot.")
+        if ctx["bracket"]:
+            st.caption("Scores are this week's. A playoff game is decided on its two-week total, "
+                       "so the win % is for the whole game.")
 
     _body()
     # Outside the fragment: none of these change on a 30-second refresh.
@@ -2897,13 +2960,13 @@ def render_matchup() -> None:
     st.markdown(_ThemeShim.section_head('<span class="g">Matchup</span>', "your next game &middot; start / sit", page=True),
                 unsafe_allow_html=True)
     me = _need_me("Matchup")
-    cur = season.current_week()
+    cur = _play_week()
     if me is None:
         return
     if not cur:
-        st.info("🏈 Matchups show up here once the season kicks off.")
+        st.info("Matchups show up here once the season kicks off.")
         return
-    aw = gameday.advice_week(cur, get_week_ctx(cur)["games"])
+    aw = min(gameday.advice_week(cur, get_week_ctx(cur)["games"]), playoff_home.playoff_window(LG)[1])
     adv = _advice(me, aw)
     ctx = get_week_ctx(aw)
     pair = next((ab for ab in _pairs(ctx, me) if ab[0]["owner"] == me), None)
@@ -2916,9 +2979,11 @@ def render_matchup() -> None:
     fixed = _outlook(ctx, sa, starters=best)
     pre = sorted((g for g in ctx["games"].values() if g.get("state") == "pre"), key=gameday.kickoff_ts)
     started = _week_started(ctx)
+    g = ctx["bracket"].get(me)
     st.markdown(_hero_html(
-        me, sb["owner"], photo_a=_top_pid(ctx, sa), photo_b=_top_pid(ctx, sb), pill=f"Week {aw} &middot; {'live' if started else 'preview'}",
-        big_a=a["final"], big_b=b["final"], kicker="projected final", wp=_wp(a, b),
+        me, sb["owner"], photo_a=_top_pid(ctx, sa), photo_b=_top_pid(ctx, sb),
+        pill=(f'{_PO_TITLES[g["key"]]} &middot; ' if g else "") + f"Week {aw}" + (" &middot; live" if started else ""),
+        big_a=a["final"], big_b=b["final"], kicker="projected", wp=_game_wp(ctx, sa, a, b),
         sub_a="you &middot; lineup as set", sub_b="their lineup as set",
         cells=[("Lineup", f'{len(adv["swaps"])} change{"s" if len(adv["swaps"]) != 1 else ""}'
                 + (f' + {len(adv["holes"])} hole' if adv["holes"] else ""),
@@ -2928,7 +2993,7 @@ def render_matchup() -> None:
                ("On bye", str(len(adv["byes"])), "of your skill players", "bad" if adv["byes"] else ""),
                ("Next lock", gameday.kickoff_label(pre[0]) if pre else "&mdash;",
                 "first game still to kick off" if pre else "every game has started", ""),
-               ("Win prob if fixed", f"{_wp(fixed, b) * 100:.0f}%",
+               (f"Week {aw} alone if fixed" if g else "Win prob if fixed", f"{_wp(fixed, b) * 100:.0f}%",
                 f"from {_wp(a, b) * 100:.0f}% as it stands", "good")]),
         unsafe_allow_html=True)
     pos_of, team_of = _pos_team_maps()
@@ -2952,6 +3017,9 @@ def render_matchup() -> None:
         unsafe_allow_html=True)
     with st.expander(f"{_team_of(sb['owner'])}'s lineup as set"):
         st.markdown(_lineup_rows(ctx, sb, show_actual=started), unsafe_allow_html=True)
+    if g:
+        st.caption(f'The win probability up top is for the whole game, weeks {g["weeks"][0]}–{g["weeks"][-1]}, '
+                   "on total points.")
     st.caption(f'As set: {adv["set_total"]:.1f} projected; best available {adv["best_total"]:.1f}. '
                "Projections from Sleeper; a player on bye projects 0. Players whose game has started "
                "stay where they are. " + _RISK_NOTE + " Win probability treats each lineup's total as a range, wider "
@@ -3182,7 +3250,8 @@ def render_chase() -> None:
     rows = season.standings()
     spent = sum(r["spent"] for r in rows)
     cap = int(pot.cap_amount()[0])
-    to_winner = min(spent, cap)
+    # the settlement's own number: the pot up to the cap, plus his cut of anything over it
+    to_winner = int(_po_money()["cash"][5])
     started = cur >= pw[0] if pw else False
     weights = config.lottery_weights()
     cut = int(config.league()["playoff_teams"])
@@ -3191,7 +3260,8 @@ def render_chase() -> None:
     st.markdown(_bh("royal", "The Chase · weeks %d–%d" % (pw[0], pw[-1]) if pw else "The Chase",
                     "$%d" % to_winner,
                     "to the Chase winner %s &mdash; and %d lottery balls instead of %d" % (
-                        "right now" if spent < cap else "(the cap, full)",
+                        "right now" if spent < cap else "(the $%d cap and a cut of the overflow)" % cap if to_winner > cap
+                        else "(the cap, full)",
                         chase_balls[-1] if chase_balls else 0, chase_balls[0] if chase_balls else 0)),
                 unsafe_allow_html=True)
     if not started:
@@ -3227,7 +3297,7 @@ def render_chase() -> None:
             t1, t2 = m.get("t1"), m.get("t2")
             p1, p2 = pts.get(int(t1), 0.0) if t1 else 0.0, pts.get(int(t2), 0.0) if t2 else 0.0
             w = m.get("w")
-            label = {1: "for the pot", 3: "for third"}.get(m.get("p"), "")
+            label = {1: "for the pot", 3: "for 7th"}.get(m.get("p"), "")
             stake = ""
             if m.get("p") == 1:
                 stake = ("winner takes $%d and %d balls &middot; loser %d balls"
@@ -3245,10 +3315,41 @@ def render_chase() -> None:
     _render_lit_bracket()
     st.markdown('<div class="tiny" style="margin-top:6px">The pot is every FAAB dollar bid this '
                 'season; the Chase winner takes the first $%d of it and anything over the cap '
-                'goes back into the payout. Balls are next year\'s lottery weight &mdash; winning '
+                'is split across the payouts. Balls are next year\'s lottery weight &mdash; winning '
                 'the Chase costs you %d of them against losing out.</div>' % (
                     cap, (chase_balls[0] - chase_balls[-1]) if chase_balls else 0),
                 unsafe_allow_html=True)
+
+
+def _render_title_bracket(state: dict) -> None:
+    """The Playoffs page once the bracket is what's being played: the title
+    side's games, then where each of its teams can still finish. The Chase's
+    side of the same simulation has its own page."""
+    money = _po_money()
+    now, later = _po_round_keys(state)
+    games = [k for k in now + later if state["games"][k]["kind"] == "W"]
+    done = [k for k in ("sf1", "sf2") if state["round"] and k in state["games"]]
+    st.markdown(_PO_CSS, unsafe_allow_html=True)
+    theme.bar("The title bracket", "two-week games, total points")
+    st.markdown('<div class="pomain"><div class="pocs">'
+                + "".join(_po_card(state, state["games"][k], money) for k in games) + "</div></div>",
+                unsafe_allow_html=True)
+    if done:
+        theme.bar("How they got here", "the semifinals")
+        st.markdown('<div class="pomain"><div class="pocs">'
+                    + "".join(_po_card(state, state["games"][k], money) for k in done) + "</div></div>",
+                    unsafe_allow_html=True)
+    title = playoff_home.title_odds(state)
+    side = [o for o in state["seeds"] if state["seed_of"][o] <= int(config.league()["playoff_teams"])]
+    rows = "".join(
+        f'<div class="ptod{" me" if o == VIEW else ""}"><div class="nm">{_mgr_face(o)}<div><b>{esc(_first(o))}</b>'
+        f'<small>seed {state["seed_of"][o]} &middot; {_po_rec(o)}</small></div></div>'
+        + "".join(f'<span class="{"t" if p == 1 else ""}">'
+                  f'{_po_pct(state["place"][o].get(p, 0)) if p > 1 or title[o]["alive"] else "out"}</span>' for p in (1, 2, 3, 4))
+        + "</div>" for o in sorted(side, key=lambda o: [-state["place"][o].get(p, 0) for p in (1, 2, 3, 4)]))
+    theme.bar("Where they finish", "the same 12,000 simulations as Home")
+    st.markdown('<div class="pomain"><div class="potab"><div class="ptod th"><b>Team</b><b>Title</b><b>2nd</b>'
+                f'<b>3rd</b><b>4th</b></div>{rows}</div></div>', unsafe_allow_html=True)
 
 
 def render_playoffs() -> None:
@@ -3256,8 +3357,11 @@ def render_playoffs() -> None:
     real schedule — your seed spread, win % each week, the biggest game, the
     league table and your starters' playoff-week matchups. The Chase bracket's
     money is on The Pot; this is only who gets in."""
-    wk = season.current_week() or 1
+    wk = _play_week()
     out = get_playoff_outlook(VIEW, wk)
+    state = None if out.get("sim") else _bracket_now()
+    if state and state.get("games"):
+        _render_title_bracket(state)
     slate = None
     if VIEW and out["settings"]["playoff_weeks"]:
         try:
@@ -3265,7 +3369,7 @@ def render_playoffs() -> None:
                                       tuple(out["settings"]["playoff_weeks"]))
         except Exception:  # noqa: BLE001 — a schedule hiccup must not take the page down
             slate = {"rows": []}
-    playoffs_view.render(out, VIEW, who, slate,
+    playoffs_view.render(out, VIEW, who, slate, bracket=bool(state),
                          pick_team_hint="Pick your team from the masthead to see where you finish.")
 
 
@@ -3654,6 +3758,14 @@ iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
 .ptr .st.third,.ptr .st.seventh{background:var(--card2);color:var(--ink)}.ptr .st.out{background:transparent;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2)}
 .bls{display:flex;flex-wrap:wrap;gap:4px 12px}
 .bl{white-space:nowrap;color:var(--ink2);font-variant-numeric:tabular-nums}.bl b{font:400 16px 'Anton',sans-serif;color:var(--ink);margin-right:2px}.bl.hi b{color:var(--acc)}
+.ptod{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,84px);gap:4px 8px;align-items:center;padding:8px 14px;
+ border-top:1px solid var(--line);font:600 14px Archivo,sans-serif;color:var(--ink2);font-variant-numeric:tabular-nums}
+.ptod.th{border-top:0;background:#000;color:#fff;font-size:13px}.ptod.th b{font:inherit;color:inherit}
+.ptod>span,.ptod.th b:not(:first-child){text-align:right}.ptod>span.t{color:var(--ink);font-weight:800}
+.ptod.me{background:rgba(255,212,0,.08)}.ptod.me .nm b{color:#ffd400}
+.ptod .nm{display:flex;align-items:center;gap:10px;min-width:0}.pomain .ptod .nm i.mf{width:32px;height:32px}
+.ptod .nm b{display:block;font:400 17px 'Anton',sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--ink)}
+.ptod .nm small{display:block;font:500 12px Archivo,sans-serif;color:var(--ink2)}
 .pfoot{font:500 12.5px/1.55 Archivo,sans-serif;color:var(--ink2);margin:10px 2px 0}
 .pomain>.pfoot:last-child{margin-bottom:26px}
 /* honours */
@@ -3666,6 +3778,7 @@ iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
 .poh-t span{font:500 12px Archivo,sans-serif;color:var(--ink2)}
 .poh-t.tbd b{color:var(--dim);font-size:17px}
 @media (max-width:760px){
+ .ptod{grid-template-columns:minmax(0,1fr) repeat(4,38px);padding:8px 10px;font-size:13px}.ptod .nm{gap:8px}
  .pmy-g{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);padding:0 10px 10px}
  .pmy-art{height:130px}.pmy-art img.cut{height:220px}.pmy-art .cutf i.mf{width:84px;height:84px}
  .pmy-n{font-size:17px;padding:2px 7px;margin-top:-24px}.pmy-t{font-size:30px}.pmy-m b{font-size:28px}.pmy-m em{font-size:18px}
@@ -3695,6 +3808,7 @@ def _po_hero_data(state: dict, money: dict) -> dict:
     mine = playoff_home.my_game(G0, VIEW)
     chip_lab = {"sf1": "SEMI", "sf2": "SEMI", "c1": "CHASE R1", "c2": "CHASE R1", "title": "THE FINAL",
                 "third": "3RD PLACE", "cfinal": "CHASE FINAL", "seventh": "7TH PLACE"}
+    pct = lambda x: html.unescape(_po_pct(x))  # noqa: E731 - drawn on a canvas, so no entities
     G = {}
     for k in playoff_home.GAME_ORDER:
         g = G0[k]
@@ -3714,8 +3828,8 @@ def _po_hero_data(state: dict, money: dict) -> dict:
             e["la"], e["lb"] = leg_txt("a"), leg_txt("b")
             if g["state"] == "future":
                 e["sa"], e["sb"] = f'{g["proj_a"]:.0f}', f'{g["proj_b"]:.0f}'
-                e["line"] = f"PROJECTED · WIN {pa:.0f}–{100 - pa:.0f}%"
-                e["pj"] = f'projected {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · win {pa:.0f}% / {100 - pa:.0f}%'
+                e["line"] = f"PROJECTED · WIN {pct(pa)} / {pct(100 - pa)}"
+                e["pj"] = f'projected {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · win {pct(pa)} / {pct(100 - pa)}'
             else:
                 e["sa"], e["sb"] = f'{g["tot_a"]:.1f}', f'{g["tot_b"]:.1f}'
                 if g["state"] == "final":
@@ -3723,9 +3837,9 @@ def _po_hero_data(state: dict, money: dict) -> dict:
                     e["pj"] = "final · two-week total"
                 else:
                     legs_in = sum(1 for l in g["legs"] if l["a"][0] != "proj")
-                    e["line"] = f'PROJ {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {pa:.0f}/{100 - pa:.0f}%'
+                    e["line"] = f'PROJ {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {pct(pa)} / {pct(100 - pa)}'
                     e["pj"] = (f'score so far · leg {max(legs_in, 1)} of {len(g["weeks"])} · '
-                               f'proj {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · win {pa:.0f}% / {100 - pa:.0f}%')
+                               f'proj {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · win {pct(pa)} / {pct(100 - pa)}')
         else:
             e["chip"] = f'{chip_lab[k]} · {wks(g["weeks"]).upper()}'
             e["from"] = [[sd(o) for o in (g.get("cands_a") or [])], [sd(o) for o in (g.get("cands_b") or [])]]
@@ -3871,6 +3985,15 @@ def render_home(leaf=None):
     # week's high points
     led = ""
     po = _po_week()
+    if po and po[0] > playoff_home.playoff_window(LG)[0]:
+        # The regular season is over, and so is everything built on it: your
+        # weekly matchup, around the league, power rankings, the FAAB strip.
+        render_alerts()
+        if not _render_playoff_home(*po):
+            st.info("The playoff brackets aren't loading right now. Give it a minute and reload.")
+        render_keeper_deadline()
+        render_transactions()
+        return
     if not (po and _render_playoff_home(*po)):
         led = render_cover(cur) if has_game else ""
     render_keeper_deadline()
@@ -5677,6 +5800,14 @@ def render_managers() -> None:
                     ((get_playoff_outlook(None, cur).get("sim") or {}).get("teams") or {}).items()}
         except Exception:          # noqa: BLE001
             odds = {}
+    title = playoff_home.title_odds(_bracket_now())
+
+    def odds_rows(o):
+        if title:              # the bracket is set: who can still win it, Home's own numbers
+            t = title.get(o) or {}
+            return [("Title odds", _po_pct(t["pct"]) if t.get("alive") else "out")]
+        return [("Playoff odds", f'{odds[o]["playoff_pct"]}%' if o in odds else "&mdash;"),
+                ("Title odds", f'{odds[o].get("title_pct", 0):.0f}%' if o in odds else "&mdash;")]
     by_pf = {r["owner_id"]: i + 1 for i, r in
              enumerate(sorted(table, key=lambda r: -r["points_for"]))}
     me = VIEW
@@ -5693,9 +5824,7 @@ def render_managers() -> None:
         if a.get("seasons"):      # in season one "all-time" is this season again
             rows += [("All-time", f'{w_all}&ndash;{l_all}'),
                      ("Titles", f'{titles}' + (f' &middot; {runner}&times; runner-up' if runner else ""))]
-        rows += [
-                ("Playoff odds", f'{odds[o]["playoff_pct"]}%' if o in odds else "&mdash;"),
-                ("Title odds", f'{odds[o].get("title_pct", 0):.0f}%' if o in odds else "&mdash;"),
+        rows += odds_rows(o) + [
                 ("FAAB spent", f'${int(r["spent"])} of ${int(r["entitlement"])}')]
         if me and o != me and cur:
             h = get_h2h(me, o, cur)
@@ -5716,7 +5845,8 @@ def render_managers() -> None:
     st.markdown('<div class="kx mcards">' + "".join(cards) + "</div>", unsafe_allow_html=True)
     st.caption(("All-time counts every regular season on Sleeper, this one included. "
                 if not FIRST else "The record book joins this page's backs once a season has finished. ")
-               + "Playoff and title odds come from the same sim the Playoffs page runs.")
+               + ("Title odds are the playoff brackets played out, the same numbers as Home." if title else
+                  "Playoff and title odds come from the same sim the Playoffs page runs."))
 
 
 def render_record_book() -> None:
@@ -6032,7 +6162,7 @@ def _tb_league_state():
     lg = sleeper.get_league(LG) or {}
     s = lg.get("settings") or {}
     dl, leg = int(s.get("trade_deadline") or 0), int(s.get("leg") or 0)
-    return (lg.get("status") == "in_season" and dl and leg > dl), dl
+    return (lg.get("status") in ("in_season", "post_season") and dl and leg > dl), dl
 
 
 def _tb_rosters() -> dict:
@@ -6485,6 +6615,8 @@ def render_alerts() -> None:
         if not cur or _phase() != "in_season":
             return
         aw = gameday.advice_week(cur, get_week_ctx(cur)["games"])
+        if aw > playoff_home.playoff_window(LG)[1]:
+            return             # the last week is locked: nothing left to fix
         adv = _advice(VIEW, aw)
     except Exception:          # noqa: BLE001 - an alert must never take a page down
         return
@@ -6569,7 +6701,13 @@ def render_superlatives() -> None:
         card("Biggest keeper steal", top["owner_id"],
              f'{esc(top["name"])} at R{top["cost"]} &middot; {theme.signed(top["surplus"])}')
 
-    if cur:
+    title = playoff_home.title_odds(_bracket_now())
+    if title:
+        fav, t = max(title.items(), key=lambda kv: kv[1]["pct"])
+        left = sum(1 for v in title.values() if v["alive"])
+        card("Champion" if left == 1 else "Title favourite", fav,
+             "won the final" if left == 1 else f'{_po_pct(t["pct"])} to win it &middot; {left} teams left')
+    elif cur:
         try:
             sim = (get_playoff_outlook(None, cur).get("sim") or {}).get("teams") or {}
         except Exception:          # noqa: BLE001
@@ -6585,14 +6723,16 @@ def render_superlatives() -> None:
     # the league it outscored; the median win is simply scoring above it.
     weeks = finished_week_points(cur or 1)
     exp = {r["owner_id"]: 0.0 for r in table}
-    for pts in weeks.values():
+    # The table stops counting wins after the last regular-season week, so the
+    # wins expected of it have to stop there too.
+    regular = {w: p for w, p in weeks.items() if w <= playoff_home.playoff_window(LG)[0]}
+    for pts in regular.values():
         order = sorted(pts.values())
         mid = (order[len(order) // 2 - 1] + order[len(order) // 2]) / 2
         for o, v in pts.items():
             beat = sum(1 for x in pts.values() if v > x)
             exp[o] = exp.get(o, 0.0) + beat / (len(pts) - 1) + (1.0 if v > mid else 0.0)
-    played = len(weeks)
-    if played:
+    if regular:
         luck = sorted(((r["owner_id"], r["wins"] - exp.get(r["owner_id"], 0.0)) for r in table),
                       key=lambda kv: kv[1])
         unl, lk = luck[0], luck[-1]

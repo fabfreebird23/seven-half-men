@@ -119,12 +119,12 @@ def test_my_game_is_the_latest_open_one():
 
 
 # ------------------------------------------------------------ which week Home shows
-def test_home_week_follows_the_real_nfl_week_through_the_week_after_the_final():
+def test_home_week_follows_the_real_nfl_week_and_holds_on_the_results():
     assert ph.home_week(12, 13, 17) is None            # regular season
     assert ph.home_week(13, 13, 17) == 13              # last regular week: projected seeds
     assert ph.home_week(16, 13, 17) == 16              # not capped at the regular season
     assert ph.home_week(18, 13, 17) == 18              # the results, the week after the final
-    assert ph.home_week(19, 13, 17) is None
+    assert ph.home_week(20, 13, 17) == 18              # the results stay up until the season closes
     assert ph.home_week(0, 13, 17) is None             # off-season
 
 
@@ -140,6 +140,8 @@ def test_home_week_previews_and_switch():
 def test_nfl_week_reads_sleeper_and_is_zero_off_season(monkeypatch):
     monkeypatch.setattr(ph.sleeper, "nfl_state", lambda ttl=0: {"week": 15, "season_type": "regular"})
     assert ph.nfl_week() == 15
+    monkeypatch.setattr(ph.sleeper, "nfl_state", lambda ttl=0: {"week": 1, "season_type": "post"})
+    assert ph.nfl_week() == 19                         # the NFL's postseason restarts at 1; the league's doesn't
     monkeypatch.setattr(ph.sleeper, "nfl_state", lambda ttl=0: {"week": 3, "season_type": "off"})
     assert ph.nfl_week() == 0
 
@@ -147,6 +149,50 @@ def test_nfl_week_reads_sleeper_and_is_zero_off_season(monkeypatch):
         raise RuntimeError("down")
     monkeypatch.setattr(ph.sleeper, "nfl_state", boom)
     assert ph.nfl_week() == 0
+
+
+def test_week_line_says_where_the_season_is():
+    assert ph.week_line(0, 13, 17) == ""
+    assert ph.week_line(13, 13, 17) == "Week 13 of 13"
+    assert ph.week_line(16, 13, 17) == "Playoffs · Week 16 of 17"
+    assert ph.week_line(19, 13, 17) == "Playoffs · final"
+
+
+def _state_after_round_one():
+    wb, lb = _brackets()
+    won = {"s1", "s2", "s5", "s6"}
+    known = {w: {o: ("final", 120.0 if o in won else 90.0, 0, 120.0 if o in won else 90.0) for o in _seed_of()}
+             for w in (14, 15)}
+    pct = {o: {p: 12.5 for p in range(1, 9)} for o in _seed_of()}
+    return {"games": ph._games(wb, lb, [[14, 15], [16, 17]], known, _dist, pct, _seed_of(), {}), "place": pct}
+
+
+def test_week_games_come_from_the_brackets():
+    st = _state_after_round_one()
+    assert [(g["key"], g["a"], g["b"]) for g in ph.week_games(st, 16)] == [
+        ("title", "s1", "s2"), ("third", "s3", "s4"), ("cfinal", "s5", "s6"), ("seventh", "s7", "s8")]
+    assert [g["key"] for g in ph.week_games(st, 14)] == ["sf1", "sf2", "c1", "c2"]
+    assert ph.week_games(st, 13) == [] and ph.week_games(None, 16) == []
+
+
+def test_title_odds_are_nothing_for_a_team_that_cannot_win_it():
+    odds = ph.title_odds(_state_after_round_one())
+    assert {o for o, v in odds.items() if v["alive"]} == {"s1", "s2"}
+    assert odds["s3"] == {"pct": 0.0, "alive": False} and odds["s5"]["pct"] == 0.0
+    assert ph.title_odds(None) == {}
+
+
+def test_a_week_before_its_first_kickoff_is_a_projection_not_a_score():
+    assert ph._leg(("set", 130.0, 20.0, 0.0), 128.0) == ("proj", 128.0)
+    assert ph._leg(("live", 130.0, 20.0, 44.0), 128.0) == ("live", 44.0)
+    assert ph._leg(None, 128.0) == ("proj", 128.0)
+
+
+def test_the_bracket_shows_both_managers_whole_and_honours_reduce_motion():
+    t = (Path(__file__).resolve().parent.parent / "halfmen" / "static" / "grid_playoffs.html").read_text()
+    for part in ("plateFit(D.semis.flat())", "plateFit(D.pairs.flat())", "vsFit(key, 'phone')", "vs:D.mineKey", "deskR2(D.mineKey)"):
+        assert part in t, part
+    assert "const DRIFT" in t and "STILL ? [0]" in t
 
 
 def test_assume_projected_keeps_finals_and_fills_the_rest():

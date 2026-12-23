@@ -67,7 +67,7 @@ def week_is_final(league_id: Optional[str] = None, week: int = 1) -> bool:
     if not cur:
         return True
     lg_season = str((sleeper.get_league(league_id) or {}).get("season") or config.current_season())
-    if str(state.get("season") or lg_season) != lg_season or str(state.get("season_type")) == "off":
+    if str(state.get("season") or lg_season) != lg_season or str(state.get("season_type")) in ("off", "post"):
         return True
     if week < cur:
         return True
