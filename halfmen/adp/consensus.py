@@ -12,7 +12,7 @@ from typing import Callable, Dict, List
 
 import pandas as pd
 
-from .. import config
+from .. import config, sleeper
 from ..names import normalize_name
 from .base import AdpRow
 from . import espn, fantasypros, footballguys, draftsharks
@@ -56,6 +56,42 @@ def collect_rows(season: int, scoring: str) -> (List[AdpRow], Dict[str, str]):
                 rows.extend(got)
                 status[key] = st
     return rows, status
+
+
+_SKILL = ("QB", "RB", "WR", "TE")
+
+
+def _sleeper_positions() -> Dict[str, str]:
+    """{normalized name: position} from Sleeper's player map, for players whose
+    ADP source doesn't give one (FootballGuys never does). Same-name players:
+    a skill position on a current team wins. {} if Sleeper is unreachable."""
+    try:
+        players = sleeper.get_players() or {}
+    except Exception:  # noqa: BLE001 - a blank position beats no ADP
+        return {}
+    best: Dict[str, tuple] = {}
+    for p in players.values():
+        pos = p.get("position")
+        nm = normalize_name(p.get("full_name") or f"{p.get('first_name') or ''} {p.get('last_name') or ''}")
+        if not pos or not nm:
+            continue
+        score = (pos in _SKILL, bool(p.get("active")), bool(p.get("team")))
+        if nm not in best or score > best[nm][0]:
+            best[nm] = (score, "DST" if pos == "DEF" else pos)
+    return {nm: pos for nm, (_score, pos) in best.items()}
+
+
+def _fill_positions(df: pd.DataFrame) -> pd.DataFrame:
+    """Give every row a position: its own, else Sleeper's, else ""; never NaN,
+    which prints as "nan"."""
+    if df.empty or "position" not in df.columns:
+        return df
+    df["position"] = df["position"].fillna("").astype(str)
+    blank = df["position"] == ""
+    if blank.any():
+        known = _sleeper_positions()
+        df.loc[blank, "position"] = [known.get(normalize_name(str(n)), "") for n in df.loc[blank, "name"]]
+    return df
 
 
 def build(season: int | None = None, scoring: str | None = None) -> pd.DataFrame:
@@ -104,7 +140,7 @@ def build(season: int | None = None, scoring: str | None = None) -> pd.DataFrame
         row.update(src_avg)
         records.append(row)
 
-    df = pd.DataFrame(records)
+    df = _fill_positions(pd.DataFrame(records))
     if not df.empty:
         df = df.sort_values("consensus_adp", na_position="last").reset_index(drop=True)
         df["consensus_rank"] = range(1, len(df) + 1)
@@ -130,7 +166,7 @@ def load(season: int | None = None) -> pd.DataFrame:
     path = config.DATA_DIR / f"adp_{season}.csv"
     if not path.exists():
         return pd.DataFrame()
-    return pd.read_csv(path)
+    return _fill_positions(pd.read_csv(path))
 
 
 def load_meta(season: int | None = None) -> dict:
@@ -145,8 +181,9 @@ def _history_path(season: int):
     return config.DATA_DIR / f"adp_history_{season}.json"
 
 
-def snapshot(season: int | None = None, day: str | None = None, keep_days: int = 90) -> int:
-    """Append today's consensus ranks to the ADP history (one entry per day).
+def snapshot(season: int | None = None, day: str | None = None, keep_days: int = 45) -> int:
+    """Append today's consensus ranks to the ADP history (one entry per day,
+    about 25 KB each; the newest `keep_days` are kept).
     Returns the number of days now stored."""
     season = season or config.current_season()
     df = load(season)
@@ -175,7 +212,9 @@ def snapshot(season: int | None = None, day: str | None = None, keep_days: int =
 
 
 def adp_movement(season: int | None = None, window_days: int = 7) -> dict:
-    """Risers/fallers vs the snapshot ~window_days ago. delta>0 = moved up."""
+    """Risers/fallers between the newest snapshot and the oldest one at most
+    `window_days` before it. delta>0 = moved up. No moves when no other
+    snapshot falls inside the window, so "last N days" is never a lie."""
     season = season or config.current_season()
     path = _history_path(season)
     if not path.exists():
@@ -186,7 +225,9 @@ def adp_movement(season: int | None = None, window_days: int = 7) -> dict:
         return {"days": days, "moves": []}
     latest = days[-1]
     cutoff = (dt.date.fromisoformat(latest) - dt.timedelta(days=window_days)).isoformat()
-    prior = next((d for d in days if d >= cutoff and d != latest), days[0])
+    prior = next((d for d in days if cutoff <= d < latest), None)
+    if prior is None:
+        return {"days": days, "moves": []}
     cur, old = hist[latest], hist[prior]
     moves = []
     for nm, val in cur.items():

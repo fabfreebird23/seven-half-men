@@ -25,6 +25,9 @@ _ALIASES = {
     "michaelpittman": "michaelpittmanjr",
     "calvinaustin": "calvinaustiniii",
     "hollywoodbrown": "marquisebrown",
+    "nicksingleton": "nicholassingleton",
+    "bamknight": "zonovanknight",
+    "nathancarter": "natecarter",
 }
 
 
