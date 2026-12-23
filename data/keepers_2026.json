@@ -246,6 +246,57 @@
       "sub": "every game decides something",
       "week": 13
     },
+    "14": {
+      "buried": "CLAYTON'S BENCH",
+      "feat": "TOP SCORE: 139.7",
+      "feats": [
+        "BEAT LUCAS BY 2.0"
+      ],
+      "first": "Brandon",
+      "headline": "Brandon 139.7",
+      "heat": 53.49517867271695,
+      "kind": "biggest",
+      "lines": [
+        "CLAYTON'S BENCH",
+        "JOSH BY 55",
+        "THE CHASE"
+      ],
+      "link": "?p=inseason&g=week&t=live",
+      "month": "DEC 2026",
+      "others": [
+        {
+          "headline": "Clayton's bench, 38.5",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "CLAYTON'S BENCH",
+          "sub": "points his best lineup would have added"
+        },
+        {
+          "headline": "Josh by 55",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "JOSH BY 55",
+          "sub": "118.8 to 63.7 over Isiah"
+        },
+        {
+          "headline": "The Chase is real",
+          "link": "?p=inseason&g=playoffs&t=chase",
+          "short": "THE CHASE",
+          "sub": "Thad at 8\u201318, and a $120 pot to play for"
+        },
+        {
+          "headline": "Clayton's lucky 104.9",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "LUCKY CLAYTON",
+          "sub": "4 teams scored more and he still won"
+        }
+      ],
+      "owner": "964703051971887104",
+      "pts": "139.7",
+      "short": "BRANDON 140",
+      "star": "JEFFERSON.",
+      "star_pts": "40.9. NOT BAD.",
+      "sub": "the week's top score",
+      "week": 14
+    },
     "2": {
       "first": "Clayton",
       "headline": "Clayton's bench, 46.2",
