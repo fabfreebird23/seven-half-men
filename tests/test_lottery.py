@@ -1,4 +1,4 @@
-"""The two drums and their three guardrails."""
+"""The drum and its guardrails, and the two-draft 2026 season's pair."""
 from __future__ import annotations
 
 import random

@@ -80,8 +80,8 @@ def sections() -> List[tuple]:
    "clocks start now. Promote one later and you are one deep on a %d-man roster, so you cut a "
    "pick to do it &mdash; the choice is still yours, it just has a price."
    % config.active_roster_size(),
-   "<b>No pot.</b> It needs a full season of FAAB data to settle against, so nothing is billed "
-   "until the %d offseason. The running total still tracks all season." % (int(lg["season"]) + 1),
+   "<b>The pot pays out from the start.</b> The %d Chase winner gets the first $%d of the FAAB "
+   "pot and %d%% of anything above it." % (int(lg["season"]), _cap(), _ov()["chase"]),
  ]),
  ("note", "<b>Why %d rounds.</b> Your active roster is %d and taxi holds %d rookies without "
           "counting against it. Both rookie-draft picks go to <b>taxi before the veteran draft "
@@ -379,7 +379,7 @@ def sections() -> List[tuple]:
           "you owe that manager $10 at season&rsquo;s end. The Pot page keeps the ledger."),
  ("table", ["Where it goes", ""], [
    ["First $%d — the third-place prize" % _cap(), "to whoever wins the Chase bracket"],
-   ["Everything above that", "rejoins the payout: %d%% champion, %d%% runner-up, %d%% third, "
+   ["Everything above that", "is split: %d%% champion, %d%% runner-up, %d%% third, "
                             "%d%% Chase winner" % (
      _ov()["first"], _ov()["second"], _ov()["third"], _ov()["chase"])],
  ]),
@@ -457,7 +457,7 @@ def sections() -> List[tuple]:
     "Chase bracket", "The four non-playoff teams play for the pot and for lottery position."),
    ("Right after", "FAAB settles",
     "Every dollar you bid is totted up and billed. Chase winner takes the first $%d; anything "
-    "above that splits back into the payout." % _cap()),
+    "above that is split between the top three and him." % _cap()),
    ("Then", "Keeper slips",
     "Everyone submits %d: %d regular, %d rookie, franchise tag included if you are using it. "
     "The franchise choice is final at submission." % (

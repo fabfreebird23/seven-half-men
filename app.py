@@ -539,7 +539,7 @@ RULES_LEDGER = [
     ("Taxi", "Two slots, two-year clocks, any rookie you drafted. Declared before the first "
              "kickoff and locked after it. Never startable. Promotion is permanent."),
     ("The pot", "FAAB you SPEND comes due. The first $%d goes to the Chase-bracket winner and "
-                "everything above it rejoins the payout." % pot.cap_amount()[0]),
+                "everything above it is split between the top three and him." % pot.cap_amount()[0]),
     ("The lottery", "One drum from %d, on final standing: playoff teams by finish, Chase teams "
                     "by Chase finish, so winning the Chase costs you balls. Champion always at the "
                     "floor. It picks a selection order, not a slot. No first choice two years "
@@ -853,15 +853,15 @@ def render_pot_strip() -> None:
     spent = sum(r["spent"] for r in rows)
     cap = int(pot.cap_amount()[0])
     pool = int(config.buy_in() or 0) * len(rows)
-    split = config.payout_split()
-    prize = {k: int(round(pool * split[k] / 100.0)) for k in ("first", "second", "third")}
-    to_chase = min(spent, cap)
+    cash = _po_money()["cash"]          # the settlement's own numbers: prize + overflow
+    prize = {k: int(round(pot.prize(k) or 0)) for k in ("first", "second", "third")}
+    extra = lambda place, k: "$%d + $%d" % (prize[k], cash[place] - prize[k]) if cash[place] > prize[k] else ""
     me = next((r for r in rows if r["owner_id"] == VIEW), None)
-    cells = [("Winner", "$%d" % prize["first"], ""),
-             ("Runner-up", "$%d" % prize["second"], ""),
-             ("Third", "$%d" % prize["third"], ""),
-             ("The Chase", "$%d" % to_chase,
-              ("full &middot; +$%d over" % (spent - cap)) if spent > cap else "of $%d" % cap),
+    cells = [("Winner", "$%d" % cash[1], extra(1, "first")),
+             ("Runner-up", "$%d" % cash[2], extra(2, "second")),
+             ("Third", "$%d" % cash[3], extra(3, "third")),
+             ("The Chase", "$%d" % cash[5],
+              ("$%d + $%d" % (cap, cash[5] - cap)) if cash[5] > cap else "of $%d" % cap),
              ("Your bill", "$%d" % (me["spent"] if me else 0),
               ("of $%d" % me["entitlement"]) if me else "")]
     theme.bar("The money", "$%d pool &middot; $%d in the pot" % (pool, spent))
@@ -3229,8 +3229,8 @@ def render_chase() -> None:
 
     _render_lit_bracket()
     st.markdown('<div class="tiny" style="margin-top:6px">The pot is every FAAB dollar bid this '
-                'season; the Chase winner takes the first $%d of it and anything over the cap '
-                'is split across the payouts. Balls are next year\'s lottery weight &mdash; winning '
+                'season; the Chase winner takes the first $%d of it, and anything over that '
+                'is split between the top three and him. Balls are next year\'s lottery weight &mdash; winning '
                 'the Chase costs you %d of them against losing out.</div>' % (
                     cap, (chase_balls[0] - chase_balls[-1]) if chase_balls else 0),
                 unsafe_allow_html=True)
@@ -3576,8 +3576,12 @@ def _po_honors(state: dict) -> str:
 _PO_CSS = """<style>
 @import url('https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@62..125,500..900&display=swap');
 iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
-@media (max-width:760px){ iframe[srcdoc*="halfmen-playoff-grid"]{ height:600px !important; }
-  [data-testid="stElementContainer"]:has(> iframe[srcdoc*="halfmen-playoff-grid"]){ max-height:600px; overflow:hidden; } }
+/* phone: from wherever the bracket starts (it says so itself, --po-top) down to the bottom bar and its game strip
+   (132px), so the weeks and the view buttons are on screen when Home opens */
+@media (max-width:760px){ :root{ --po-h:clamp(320px, calc(100vh - var(--po-top, 159px) - 142px - env(safe-area-inset-bottom, 0px)), 600px); }
+  @supports (height:1svh){ :root{ --po-h:clamp(320px, calc(100svh - var(--po-top, 159px) - 142px - env(safe-area-inset-bottom, 0px)), 600px); } }
+  iframe[srcdoc*="halfmen-playoff-grid"]{ height:var(--po-h) !important; }
+  [data-testid="stElementContainer"]:has(> iframe[srcdoc*="halfmen-playoff-grid"]){ height:var(--po-h) !important; max-height:var(--po-h); overflow:hidden; } }
 .pomain i.mf{width:34px;height:34px}
 /* your game */
 .pmy{margin:14px 0 6px;background:var(--card);border:1px solid var(--line);border-top:4px solid #ffd400;border-radius:4px;overflow:hidden}
@@ -3799,8 +3803,8 @@ def _po_hero_data(state: dict, money: dict) -> dict:
             "me": sd(VIEW), "mineKey": mine, "potCash": int(cash[5]),
             "trophy": {"l1": f"CHAMPION · ${cash[1]:,}",
                        "l2": who(h["champion"]).upper() if title_done else f"DECIDED WK {last}"},
-            "pot": {"l1": f"THE POT · ${cash[5]:,}",
-                    "l2": who(h["chase_winner"]).upper() if chase_done else f"CHASE WINNER · WK {last}"},
+            "pot": {"l1": f"CHASE WINNER · ${cash[5]:,}",
+                    "l2": who(h["chase_winner"]).upper() if chase_done else f"DECIDED WK {last}"},
             "tags": {"third": f"3RD · ${cash[3]:,}", "seventh": f"7TH · {balls[7]} BALLS"},
             "hud": {"title": title, "sub": sub, "chips": chips, "weeks": plan},
             "take": q.get("po_take") or "", "still": q.get("po_still") == "1"}
@@ -4473,10 +4477,9 @@ def render_pot(leaf=None):
 
         if FIRST:
             st.markdown(
-                '<div class="banner"><b>No pot in year one.</b> It needs a full season of FAAB '
-                'data to settle against, so nothing is billed until the %d offseason. The running '
-                'total still tracks live all season &mdash; the height of your line <em>is</em> '
-                'the bill, and it is worth watching from week one.</div>' % (SEASON + 1),
+                '<div class="banner"><b>The pot pays out this season.</b> The %d Chase winner gets '
+                'the first $%d and %d%% of anything above it. Every dollar you bid is a dollar you '
+                'owe.</div>' % (SEASON, int(settlement.cap), int(config.overflow_split()["chase"])),
                 unsafe_allow_html=True)
 
         if complete:
@@ -4505,8 +4508,8 @@ def render_pot(leaf=None):
             pool = int(fr["budget"]) * len(settlement.bills)
             _ovr = config.overflow_split()
             cap = int(settlement.cap)
-            to_chase = min(spent_total, cap)
             over = max(0, spent_total - cap)
+            to_chase = settlement.chase_total      # the cap and his cut of the overflow
             mine = next((b for b in settlement.bills if b.owner_id == VIEW), None)
             budget = int(fr["budget"])
             # The pot fills against the WHOLE pool, not against the cap. Scaled
@@ -4515,9 +4518,10 @@ def render_pot(leaf=None):
             _bidders = sum(1 for b in settlement.bills if b.spent > 0)
             st.markdown(_bh(
                 "ink", "The pot · what you bid is what you owe", f"${spent_total}",
-                "in the pot — " + (f"all of it to the <b>Chase</b> winner, capped and full" if to_chase >= cap
-                                   else f"the first ${cap} goes to the <b>Chase</b> winner"),
-                grid=[("Chase takes", f"${to_chase}", "capped · full" if to_chase >= cap else f"of the ${cap} cap"),
+                "in the pot — " + (f"<b>${to_chase}</b> to the <b>Chase</b> winner, ${spent_total - to_chase} to the top three"
+                                   if over else f"the first ${cap} goes to the <b>Chase</b> winner"),
+                grid=[("Chase takes", f"${to_chase}", f"${settlement.to_chase} + ${settlement.to_chase_bonus} of overflow"
+                       if over else f"of the ${cap} cap"),
                       ("Overflow", f"${over}", ("splits %d/%d/%d/%d into the bracket" % (
                           int(_ovr["first"]), int(_ovr["second"]), int(_ovr["third"]), int(_ovr["chase"])))
                        if over else "nothing above the cap yet"),
@@ -4604,7 +4608,7 @@ def render_pot(leaf=None):
             'Every dollar you bid comes due. The first <b>$%d</b> goes to whoever wins the Chase '
             'bracket &mdash; that is the third-place prize. Everything above it is split '
             '<b>%d/%d/%d/%d</b> between the champion, the runner-up, third place and the Chase '
-            'winner, so a low-spend year lifts the whole bracket rather than one person. The '
+            'winner, so a big-spending year lifts the whole bracket rather than one person. The '
             'arithmetic lands somewhere neat: once the pot clears the cap the Chase winner and '
             'third place take home <b>exactly the same amount</b>, and below it the Chase winner '
             'takes the whole smaller pot. The consolation ties a playoff finish at best and '

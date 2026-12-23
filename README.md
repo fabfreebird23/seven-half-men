@@ -84,33 +84,29 @@ have. The exploit the old rule guarded against stops existing once the price
 follows the player. Same principle as a trade: the price belongs to the player's
 run in the league, not to whoever holds him.
 
-**The pot** — unspent FAAB comes due, every dollar of it. The first $200 goes to
-the Chase-bracket winner and everything above the cap goes to the champion. The
-cap decides who gets paid, not how much is collected.
+**The pot** — the FAAB you *spend* comes due, every dollar of it, starting with the
+2026 season. The Chase-bracket winner takes the first $120 (the third-place
+prize) and everything above that is split 60 / 20 / 10 / 10 between the champion,
+the runner-up, third place and the Chase winner. The cap decides who gets paid,
+not how much is collected.
 
-**Two lotteries** — both drafts are ordered by drum, weighted on different
-things:
+**One lottery** — from 2027 there is one draft, so there is one drum. It runs on
+final standing, worst first: the four playoff teams by where they finish, the
+four that miss by where they finish the Chase. A Chase win costs you balls and
+weeks 14–17 still decide something. Ball weights are
+`24 / 21 / 18 / 15 / 10 / 7 / 3 / 2` — strictly decreasing, so the worst team
+always has the best odds, but the bottom three sit three balls apart rather than
+eight, which makes an extra loss in week 13 nearly worthless. Two guardrails:
 
-- rookie drum → regular-season record, worst first
-- veteran drum → final standing *including the Chase bracket*, worst first
+1. **No back-to-back.** Win *first choice* and you cannot win first choice next
+   year; second choice stays open to you. Acquiring a pick by *trade* does not
+   burn your eligibility. 2026's orders were drawn flat at random, so winning
+   first choice that year locks nobody out of 2027.
+2. **Champion at the floor**, whatever their record.
 
-so a Chase win costs you veteran balls and weeks 15–17 still decide something.
-Ball weights are `24 / 21 / 18 / 15 / 10 / 7 / 3 / 2` — strictly decreasing, so
-the worst team always outranks the 6-8 team, but the bottom three sit three
-points apart rather than eight, which makes an extra loss in week 13 nearly
-worthless. Three guardrails, in order:
-
-1. **No sweep.** The rookie drum draws first; its winner is held out of first
-   choice in the veteran drum *that same year*.
-2. **No back-to-back, per drum.** Win *first choice* of a drum and you cannot
-   win first choice of *that drum* next year. The two are tracked separately —
-   take first of the rookie draft this year and you are still free to take first
-   of the veteran draft next year, and second choice of the rookie drum stays
-   open to you. Acquiring a pick by *trade* does not burn your eligibility.
-3. **Champion at the floor**, whatever their record.
-
-Each drum produces a **selection order**, not a draft slot: first choice takes
-any spot on the board they want.
+The drum produces a **selection order**, not a draft slot: first choice takes any
+spot on the board they want. The 2026 season had two drafts, so it had two draws;
+that result is kept on the lottery page.
 
 ## The draft while it is running
 
@@ -335,7 +331,7 @@ config.yaml            every rule the engine branches on
 halfmen/
   config.py            typed-ish accessors over the YAML
   engine.py            keeper pricing, the wall, the franchise tag, the bump
-  lottery.py           the two drums and their guardrails
+  lottery.py           the drum and its guardrails
   pot.py               FAAB burn-down and settlement
   taxi.py              the bay and the squeeze
   draftboard.py        pick ownership, the grid, draft capital
@@ -367,7 +363,7 @@ Home
 Pre-Season   Keepers          What a keeper costs · Set my keepers
              Draft            Draft room · Rookie draft · Draft capital
              Rookies & Taxi   Taxi bay
-             Lottery          The drums · Simulate
+             Lottery          The drum · Simulate
 In-Season    The Wire · The Pot          (no headings — two destinations)
 Rules
 ```
@@ -442,7 +438,7 @@ opens this for: where do I stand, and what is it costing me.
 It degrades rather than lies. An ineligible player — one at the three-year wall —
 is never offered as your "best value", because it is not a contract you can take.
 `$0` FAAB reads as owing the pot nothing rather than as an empty tank, since the
-pot is funded by what you did *not* spend. The accent colour is reserved for a
+pot is funded by what you spend. The accent colour is reserved for a
 placing worth having; eighth of eight is not lit up like a prize.
 
 The card is deliberately *not* another row of liquid bowls. The league block
@@ -468,7 +464,7 @@ it re-derives itself if the buy-in ever moves — no re-vote.
 
 Anything above the cap is split **60 / 20 / 10 / 10** between the champion, the
 runner-up, third place and the Chase winner, rather than landing entirely on the
-champion, so a low-spend year lifts the whole bracket. That split lands somewhere
+champion, so a big-spending year lifts the whole bracket. That split lands somewhere
 neat: the Chase winner takes the cap plus 10% of overflow and third place takes
 the third-place prize plus 10% of overflow, which are **the same number** once
 the pot clears the cap. The consolation ties a playoff finish at best and can
@@ -570,8 +566,6 @@ it rebuilds itself from the API.
   cheaper-of option" and would make a bust cost R2 against an R12 market. Built
   as cheaper-of — the later round — consistent with every other year. Flip
   `rules.keepers.adp_discount` off if the literal reading was intended.
-- The pot cap is $200 as configured; worth re-checking against the championship
-  payout once that is set.
 
 ## Minutes
 

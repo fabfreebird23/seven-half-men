@@ -1,25 +1,20 @@
-"""The two drums.
+"""The drum.
 
-Both drafts are ordered by lottery, but they are weighted on different things:
+From 2027 there is one draft and so one drum, weighted on final standing
+(the Chase bracket included), worst first. Two guardrails sit on top:
 
-  rookie drum   regular-season record, worst first
-  veteran drum  final standing including the Chase bracket, worst first
-
-Either way the champion is forced to the smallest weight no matter what their
-record was. Three guardrails sit on top:
-
-  1. no sweep          the rookie drum draws first; whoever wins first choice
-                       there cannot win first choice in the veteran drum
-  2. no back-to-back   PER DRUM, and first choice only. Win first choice of the
-                       rookie draft and you cannot win it again next year - but
-                       you are still free to win first choice of the veteran
-                       draft that same year, and vice versa. Acquiring a pick by
-                       TRADE doesn't burn your eligibility; only winning it does.
-  3. champion floor    see above
+  1. no back-to-back   win first choice and you cannot win it again next year.
+                       First choice only: second is still open to you, and
+                       acquiring a pick by TRADE doesn't burn your eligibility.
+  2. champion floor    the champion takes the smallest weight, whatever their
+                       record was.
 
 What comes out is a SELECTION ORDER, not a draft slot. Whoever holds choice 1
 takes any spot on the board they want, choice 2 takes any that is left. This
 module deliberately does not model that human decision.
+
+`draw_both` and `simulate` are 2026's two-draft year, kept so that season's
+draw can still be read; nothing from 2027 on calls them.
 """
 from __future__ import annotations
 

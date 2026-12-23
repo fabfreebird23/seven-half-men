@@ -1526,7 +1526,7 @@ td.two .tw{ display:flex; align-items:center; gap:10px; min-width:0; } td.two .t
 [data-testid="stMarkdownContainer"] .kx .sky-t span{ position:absolute; bottom:-22px; left:-10px; right:-10px; text-align:center; font-size:12px; color:var(--muted) !important; }
 @keyframes kx-grow{ to{ height:var(--h); } }
 
-/* 6. the two drums - a glass globe on a stand per drum. The balls are the
+/* 6. the drum - a glass globe on a stand. The balls are the
       managers' faces, sized by their weight, at real 3D positions; the
       cluster turns while each ball counter-turns to keep its face out, and
       the cage turns the other way. */
