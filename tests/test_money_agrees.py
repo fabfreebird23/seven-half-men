@@ -48,3 +48,24 @@ def test_one_drum_from_2027():
                                   for i in range(1, 9)])
     assert [s.weight for s in seats] == [24, 21, 18, 15, 10, 7, 3, 2]
     assert seats[-1].owner_id == "1" and len(lottery.draw(seats)) == 8
+
+
+def test_the_money_strip_on_home_pays_the_same(monkeypatch, tmp_path):
+    """The regular season's Home: prizes with the overflow in, like the pot page."""
+    import streamlit as st
+
+    from halfmen import playoff_home
+    owners = list(config.managers())
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(playoff_home, "nfl_week", lambda: 0)
+    monkeypatch.setattr(pot, "spend_from_rosters", lambda *_a, **_k: dict(zip(owners, [67, 28, 27, 26, 21, 17, 4, 0])))
+    monkeypatch.setattr(pot, "traded_net", lambda *_a, **_k: {})
+    st.cache_data.clear()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["p"] = "home"
+    at.run()
+    st.cache_data.clear()
+    assert not at.exception
+    strip = _text(next(m.value for m in at.markdown if 'class="mstrip"' in m.value))
+    assert "Winner $522 $480 + $42" in strip and "Runner-up $214 $200 + $14" in strip
+    assert "Third $127 $120 + $7" in strip and "The Chase $127 $120 + $7" in strip
