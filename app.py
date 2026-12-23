@@ -57,7 +57,7 @@ def _fresh_halfmen() -> None:
 _fresh_halfmen()
 
 from halfmen import (adp_board, agenda, config, draftboard, engine, history, lottery,
-                     live, minutes, voice, phase, playoff_home, playoffs, playoffs_view, recap, cover,
+                     live, minutes, nav, voice, phase, playoff_home, playoffs, playoffs_view, recap, cover,
                      gameday, picks, pot, remote, rulebook, season, sleeper, stakes, storage,
                      taxi, theme, tradeblock, valueboard)
 
@@ -408,7 +408,7 @@ def _first(owner) -> str:
 
 
 # Whose phone it is: a chip on the masthead opens a team dropdown (built into
-# the bottom bar's sheets, see _me_popover). The choice rides in ?team= on
+# the bottom bar's sheets, see nav.me_sheet_html). The choice rides in ?team= on
 # every link, and the browser remembers it so a bookmark or a fresh tab comes
 # back to the same team (render_bottom_bar). Replaces the "Viewing as" select
 # that sat under the masthead.
@@ -421,130 +421,27 @@ def _week_line() -> str:
 
 
 theme.masthead("%d \u00b7 %s" % (SEASON, _week_line() or ("season one" if FIRST else "offseason")),
-               '<span class="mechip" role="button" data-toggle="bb-pop-me">'
-               '<span class="av">%s</span>%s <i>&#9662;</i></span>' % (
-                   _initials(VIEW), esc(team_of(VIEW))))
+               '<span class="mechip" role="button" tabindex="0" aria-expanded="false" data-toggle="hb-sheet-me">'
+               '%s<b>%s</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" '
+               'stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>' % (
+                   _mgr_face(VIEW), esc(team_of(VIEW))))
 
 # ---------------------------------------------------------------------------
 # navigation
 #
-# Grouped by season PHASE rather than by content type, and routed entirely
-# through ?p=&g=&t= so the bottom bar can deep-link to a leaf instead of
-# dropping you at the top of a page and making you scroll past three other
-# sections. Same shape the Kreeper and Babies & Boomer apps converged on.
+# Routed entirely through ?p=&g=&t=, so any page can be linked to. Which pages
+# there are, which tab of the bottom bar holds each, and where retired links go
+# are all in halfmen/nav.py. The router never writes st.query_params: that would
+# add a history entry, so nav.js corrects an old address in place instead.
 # ---------------------------------------------------------------------------
-
-GROUPS = {
-    # No group headings in season: three destinations do not need sorting into
-    # categories, and "The Wire" under a heading reading "The Wire" is noise.
-    "inseason": [
-        # "2027 Keepers" lived here and was the slip again - same question, a
-        # second engine answering it. One page now: Offseason > Set my keepers.
-        ("week", "This Week", [("live", "Live"), ("matchup", "Matchup")]),
-        ("wire", "The League", [("wire", "The Wire")]),
-        ("taxi", "", [("taxi", "Taxi")]),
-        ("pot", "", [("pot", "The Pot")]),
-        ("playoffs", "", [("playoffs", "Playoffs"), ("chase", "The Chase")]),
-        # The record book has nothing behind it in season one - it would be
-        # this season's standings again - so until a season has finished it
-        # is folded into Managers and the leaf stays out of the bar.
-        ("league", "People &amp; history", [("managers", "Managers")]
-         + ([] if FIRST else [("record", "Record book")])
-         + [("covers", "The covers"), ("trades", "Trades"), ("block", "Trade block"), ("analyzer", "Trade analyzer"),
-            ("superlatives", "Superlatives")]),
-    ],
-    # Everything here is dormant between February and August. It sat FIRST and
-    # held eight of eleven leaves while the season it belongs to was already
-    # over, which put the four months of the year anyone actually opens this
-    # app behind the eight pages nobody needs until next spring.
-    "offseason": [
-        ("keepers", "Keepers", [("matrix", "What a keeper costs"),
-                                ("slip", "Set my keepers")]),
-        # The rookie draft retires with the one-board draft in 2027; its page
-        # goes with it once the 2026 season does.
-        ("draft", "Draft", [("room", "Draft room")]
-         + ([("rookie", "Rookie draft")] if FIRST else [])
-         + [("capital", "Draft capital")]),
-        ("lottery", "Lottery", [("drums", "The drum"),
-                                ("sim", "Simulate")]),
-    ],
-}
-
-# Leaves that used to exist, and where their content lives now. Links get pasted
-# into the group chat and bookmarked, so a route that quietly rendered nothing
-# would be a broken link with no error - the worst kind.
-MOVED = {
-    ("wire", "value"): ("inseason", "wire", "wire"),
-    ("wire", "cheap"): ("inseason", "wire", "wire"),
-    ("pot", "burn"): ("inseason", "pot", "pot"),
-    ("pot", "settle"): ("inseason", "pot", "pot"),
-    ("keepers", "franchise"): ("offseason", "keepers", "slip"),
-    ("draft", "locks"): ("offseason", "keepers", "matrix"),
-    ("draft", "enter"): ("offseason", "draft", "rookie"),
-    # The room IS the veteran draft now - it is the live board and the record.
-    # A second, read-only grid of the same thing was two boards showing one
-    # draft, only one of which was real.
-    ("draft", "board"): ("offseason", "draft", "room"),
-    # The taxi bay and the in-season taxi page were two views of one squad -
-    # the bay had "Every bay" and "Taxi compliance" before the in-season page
-    # was built with the same two tables on it. One page now, in the section
-    # where a taxi decision actually gets made.
-    ("young", "bay"): ("inseason", "taxi", "taxi"),
-    ("young", "compliance"): ("inseason", "taxi", "taxi"),
-    # These two were duplicates of the rulebook, word for word.
-    ("young", "counts"): ("rules", None, None),
-    ("lottery", "guards"): ("rules", None, None),
-    # 2027 Keepers was the slip, priced by a second engine. It is the slip now.
-    ("week", "keepers"): ("offseason", "keepers", "slip"),
-}
-if FIRST:
-    MOVED[("league", "record")] = ("inseason", "league", "managers")
-SECTIONS = [("home", "Home"), ("inseason", "In-Season"),
-            ("offseason", "Offseason"), ("rules", "Rules")]
-
 
 def _qp(key: str, default: str = "") -> str:
     v = st.query_params.get(key)
     return str(v[0] if isinstance(v, list) else (v or default))
 
 
-PAGE = _qp("p", "home")
-# The section was called "preseason" until the season started and every page
-# in it went dormant. Old links carry it, so it redirects rather than falling
-# back to Home and losing whichever leaf someone actually wanted.
-if PAGE == "preseason":
-    PAGE = "offseason"
-    st.query_params["p"] = PAGE
-if PAGE not in dict(SECTIONS):
-    PAGE = "home"
-
-# A retired route silently falling back to the first leaf of its group would
-# send someone who clicked "the guardrails" to the drums with no explanation.
-# Send them where the content actually went instead.
-_moved = MOVED.get((_qp("g"), _qp("t")))
-if _moved and PAGE in GROUPS:
-    _team, _key = _qp("team"), _qp("k")
-    PAGE, _g, _t = _moved
-    st.query_params.clear()
-    st.query_params["p"] = PAGE
-    if _g:
-        st.query_params["g"] = _g
-        st.query_params["t"] = _t
-    if _team:                     # a redirect must not change who you are
-        st.query_params["team"] = _team
-    if _key:                      # nor lock you out of the board mid-draft
-        st.query_params["k"] = _key
-
-GROUP = LEAF = None
-if PAGE in GROUPS:
-    groups = GROUPS[PAGE]
-    GROUP = _qp("g", groups[0][0])
-    if GROUP not in dict((g[0], g) for g in groups):
-        GROUP = groups[0][0]
-    leaves = dict((g[0], g[2]) for g in groups)[GROUP]
-    LEAF = _qp("t", leaves[0][0])
-    if LEAF not in dict(leaves):
-        LEAF = leaves[0][0]
+PAGE_KEY, OLD_KEY = nav.resolve(_qp("p"), _qp("g"), _qp("t"), FIRST)
+PAGE, GROUP, LEAF = (PAGE_KEY.split("/") + [None, None])[:3]
 
 
 # ---------------------------------------------------------------------------
@@ -1720,6 +1617,7 @@ def _need_me(what: str):
 def _render_home_my_week(me: str, cur: int) -> None:
     """Home's top: your live matchup, what to do, and your lineup."""
     ctx = get_week_ctx(cur)
+    _remember_week(ctx)
     pair = next((ab for ab in _pairs(ctx, me) if ab[0]["owner"] == me), None)
     if pair:
         a, b = (_outlook(ctx, s) for s in pair)
@@ -2872,6 +2770,7 @@ def render_live() -> None:
     @st.fragment(run_every=every)
     def _body():
         ctx = get_week_ctx(cur)
+        _remember_week(ctx)
         import datetime as dt
         from zoneinfo import ZoneInfo
         now = dt.datetime.now(ZoneInfo("America/New_York"))
@@ -2949,6 +2848,8 @@ def render_live() -> None:
             st.caption("Scores are this week's. A playoff game is decided on its two-week total, "
                        "so the win % is for the whole game.")
 
+        render_now_playing()   # so the bar's score moves with each refresh
+
     _body()
     # Outside the fragment: none of these change on a 30-second refresh.
     _render_gotw(cur, me)
@@ -2969,6 +2870,7 @@ def render_matchup() -> None:
     aw = min(gameday.advice_week(cur, get_week_ctx(cur)["games"]), playoff_home.playoff_window(LG)[1])
     adv = _advice(me, aw)
     ctx = get_week_ctx(aw)
+    _remember_week(ctx)
     pair = next((ab for ab in _pairs(ctx, me) if ab[0]["owner"] == me), None)
     if not adv or not pair:
         st.info(f"No matchup for you in Week {aw}.")
@@ -3392,6 +3294,8 @@ def render_week(leaf=None):
 # with ?playoffs=1, or ?po_week=N to see week N (the weeks before it that
 # haven't been played yet count at their projections); ?playoffs=0 turns
 # it off.
+_PO_SHORT = {"sf1": "Semifinal", "sf2": "Semifinal", "title": "The final", "third": "3rd place", "c1": "Chase round 1",
+             "c2": "Chase round 1", "cfinal": "Chase final", "seventh": "7th place"}
 _PO_TITLES = {"sf1": "Semifinal", "sf2": "Semifinal", "title": "The final", "third": "3rd-place game",
               "c1": "The Chase &middot; round 1", "c2": "The Chase &middot; round 1",
               "cfinal": "The Chase final", "seventh": "7th-place game"}
@@ -3912,6 +3816,9 @@ def _render_playoff_home(cur: int, played: int = 0) -> bool:
         state = get_playoff_home(cur, played)
         if not state or not state.get("games"):
             return False
+        if cur == _play_week() and cur == played:
+            _remember_games(nav.bracket_games(cur, playoff_home.week_games(state, cur), _PO_SHORT,
+                                              live=gameday.any_live(gameday.load_week(SEASON, cur))))
         money = _po_money()
         hero = _po_hero_html(state, money)
         my = _po_my_card(state, money) if VIEW in state["seed_of"] else ""
@@ -5562,82 +5469,13 @@ def _keep() -> str:
     return ("&" + "&".join(bits)) if bits else ""
 
 
-def _popover(section: str, label: str) -> str:
-    """Every leaf in a section, on one sheet, one tap away.
-
-    This used to be a drill-down: tap the section, tap the group, tap the leaf.
-    Three taps to reach a page, and the middle one existed only because the
-    sheet could not hold everything. It can - six leaves under Pre-Season, four
-    under In-Season - so the groups became headings and the drill-down went.
-    """
-    groups = GROUPS[section]
-    body = "".join(
-        '%s%s' % (
-            ('<div class="bb-group">%s</div>' % glabel) if glabel else "",
-            "".join(
-                '<a class="bb-item leaf%s" href="?p=%s&g=%s&t=%s%s" target="_self">%s</a>' % (
-                    " on" if (PAGE == section and GROUP == gk and LEAF == lk) else "",
-                    section, gk, lk, _keep(), llabel)
-                for lk, llabel in leaves))
-        for gk, glabel, leaves in groups)
-    return ('<div class="bb-pop" id="bb-pop-%s">'
-            '<div class="bb-head"><span class="bb-title">%s</span></div>%s</div>' % (
-                section, label, body))
-
-
-def _me_popover() -> str:
-    """The masthead's team dropdown: every team, each a link to THIS page as
-    that team."""
-    from urllib.parse import urlencode
-    items = []
-    for o in owner_ids():
-        q = {k: _qp(k) for k in st.query_params.keys()}
-        q["team"] = o
-        items.append('<a class="bb-item leaf%s" href="?%s" target="_self">%s<span class="sub">%s</span></a>' % (
-            " on" if o == VIEW else "", urlencode(q), esc(team_of(o)), esc(who(o))))
-    return ('<div class="bb-pop bb-pop-me" id="bb-pop-me"><div class="bb-head">'
-            '<span class="bb-title">Whose team?</span></div>%s</div>' % "".join(items))
-
-
-# Installed once per page load in the PAGE's own JS realm (window.parent.eval),
-# not the components iframe's: Streamlit rebuilds the iframe and the masthead on
-# reruns, so per-element listeners bound from the iframe go stale. One delegated
-# capture-phase handler covers the section sheets, the team chip, the scrim,
-# and appending the remembered team to every in-app link.
-_NAV_JS = r"""
+# Installed once in the PAGE's own JS realm (window.parent.eval), not the
+# components iframe's: Streamlit rebuilds the iframe on reruns, so listeners
+# bound from it go stale. The bar's own script is halfmen/static/nav.js.
+_MOTION_JS = r"""
 (function(){
-  if (document.__hmNav) return;
-  document.__hmNav = true;
-  var KEY = 'halfmen_team';
-  function closeAll(){
-    document.querySelectorAll('.bb-pop').forEach(function(p){ p.classList.remove('on'); });
-    var sc = document.getElementById('bb-scrim'); if (sc) sc.classList.remove('on');
-  }
-  document.addEventListener('click', function(e){
-    var tg = e.target.closest('[data-toggle]');
-    if (tg) {
-      e.preventDefault(); e.stopPropagation();
-      var pop = document.getElementById(tg.getAttribute('data-toggle'));
-      var was = pop && pop.classList.contains('on');
-      closeAll();
-      if (pop && !was) {
-        pop.classList.add('on');
-        var sc = document.getElementById('bb-scrim'); if (sc) sc.classList.add('on');
-        var cur = pop.querySelector('.bb-item.on');
-        if (cur) pop.scrollTop = Math.max(0, cur.offsetTop - pop.clientHeight / 2);
-      }
-      return;
-    }
-    if (e.target.id === 'bb-scrim') { closeAll(); return; }
-    var a = e.target.closest('a[href]');
-    if (!a) return;
-    var h = a.getAttribute('href') || '';
-    if (h.charAt(0) !== '?') return;
-    var u = new URLSearchParams(h.slice(1));
-    if (u.get('team')) { try { localStorage.setItem(KEY, u.get('team')); } catch(_) {} return; }
-    var m = null; try { m = localStorage.getItem(KEY); } catch(_) {}
-    if (m) { u.set('team', m); a.setAttribute('href', '?' + u.toString()); }
-  }, true);
+  if (document.__hmMotion) return;
+  document.__hmMotion = true;
   // manager cards and contract cards flip on tap / Enter / Space; the taxi
   // turntable turns to the other slot
   function act(c){
@@ -5680,53 +5518,72 @@ _NAV_JS = r"""
 
 
 def render_bottom_bar() -> None:
-    links = []
-    for key, label in SECTIONS:
-        cls = " active" if PAGE == key else ""
-        if key in GROUPS:
-            links.append('<div class="bb-link%s" data-toggle="bb-pop-%s">%s</div>' % (
-                cls, key, label))
-        else:
-            links.append('<a class="bb-link%s" href="?p=%s%s" target="_self">%s</a>' % (
-                cls, key, _keep(), label))
-    bar = ('<div class="bb-scrim" id="bb-scrim"></div>'
-           + "".join(_popover(k, l) for k, l in SECTIONS if k in GROUPS)
-           + _me_popover()
-           + '<div class="bb-wrap"><div class="bb">%s</div></div>' % "".join(links))
+    """The site's only nav (halfmen/nav.py). Drawn before the page so it's
+    there while a slow page works, and again only when the page, team or phase
+    changes.
 
-    # st.markdown strips <script>, so this can't live there. components.html
-    # runs real JS in a same-origin iframe; window.parent.document is the app's
-    # own document (where the stylesheet lives and position:fixed anchors to
-    # the real viewport). Cloud's own badge lives a level further out
-    # (window.top). Team memory: a URL ?team= is saved to localStorage, and a
-    # bare URL with a saved team reloads once with it - through parent.eval,
-    # because this iframe is sandboxed without allow-top-navigation.
+    st.markdown strips <script>, so this is a components.html frame: same
+    origin, it reaches the app's document as window.parent and puts the bar
+    THERE, where position:fixed means the real viewport. Community Cloud's own
+    badge lives one level further out, in Cloud's wrapper page, so hiding it
+    needs window.top. The frame is sandboxed without allow-top-navigation, so
+    everything that navigates runs through P.eval in the page's realm."""
+    asked = _qp("team")
+    cfg = nav.config(_phase(), FIRST, [(o, who(o), team_of(o)) for o in owner_ids()], PAGE_KEY, VIEW,
+                     asked=asked if asked in config.managers() else None, default=DEFAULT_VIEW, was=OLD_KEY)
     components.html(
         "<script>(function(){"
-        "const P = window.parent, doc = P.document, topDoc = window.top.document;"
-        "const VALID = " + json.dumps(owner_ids()) + ", DEFAULT = " + json.dumps(DEFAULT_VIEW) + ";"
-        "try {"
-        "  const q = new URLSearchParams(P.location.search);"
-        "  const t = q.get('team');"
-        "  if (t && VALID.includes(t)) { P.localStorage.setItem('halfmen_team', t); }"
-        "  else { const saved = P.localStorage.getItem('halfmen_team');"
-        "    if (saved && VALID.includes(saved) && saved !== DEFAULT) { q.set('team', saved);"
-        "      P.eval('location.replace(' + JSON.stringify(P.location.pathname + '?' + q.toString()) + ')');"
-        "      return; } }"
-        "} catch (e) {}"
+        "try { const topDoc = window.top.document;"
         "if (!topDoc.getElementById('hm-hide-cloud')) {"
         "  const s = topDoc.createElement('style'); s.id = 'hm-hide-cloud';"
-        "  s.textContent = '[class*=\"viewerBadge\"],[class*=\"profileContainer\"],"
+        "  s.textContent = '[class*=\"viewerBadge\"],[class*=\"profileContainer\"],[class*=\"profilePreview\"],"
         "[data-testid=\"manage-app-button\"],a[href*=\"share.streamlit.io\"]"
         "{display:none !important;}';"
         "  topDoc.head.appendChild(s);"
-        "}"
-        "const old = doc.getElementById('hm-bottom-bar'); if (old) old.remove();"
-        "const root = doc.createElement('div'); root.id = 'hm-bottom-bar';"
-        "root.innerHTML = " + json.dumps(bar) + ";"
-        "doc.body.appendChild(root);"
-        "P.eval(" + json.dumps(_NAV_JS) + ");"
+        "} } catch (e) {}"
+        + nav.script(cfg) + f"P.eval({json.dumps(_MOTION_JS)});"
         "})();</script>", height=0)
+
+
+# ---- your game, in the slim bar over the tabs (nav.NOW_PLAYING takes it off).
+# Home, Live and Matchup already work out the week; they leave it here and
+# every other page reads it, so the bar never costs a call to Sleeper.
+@st.cache_resource(show_spinner=False)
+def _now_games() -> dict:
+    return {}
+
+
+def _remember_games(games: dict) -> None:
+    now = time.time()
+    _now_games().update({o: {**g, "at": now} for o, g in games.items()})
+
+
+def _remember_week(ctx: dict) -> None:
+    """Every team's game out of a get_week_ctx, if it's the week being played."""
+    if not nav.NOW_PLAYING or ctx["week"] != _play_week():
+        return
+    if ctx["bracket"]:
+        games = list({g["key"]: g for g in ctx["bracket"].values()}.values())
+        _remember_games(nav.bracket_games(ctx["week"], games, _PO_SHORT, live=ctx["live"]))
+        return
+    _remember_games(nav.week_games(
+        ctx["week"], [(a["owner"], _outlook(ctx, a), b["owner"], _outlook(ctx, b)) for a, b in _pairs(ctx)],
+        started=_week_started(ctx), live=ctx["live"], done=gameday.week_complete(ctx["games"])))
+
+
+def render_now_playing() -> None:
+    if not nav.NOW_PLAYING:
+        return
+    view = None
+    try:
+        if _phase() == "in_season":
+            view = nav.now_view(_now_games().get(VIEW), _play_week())
+        if view:
+            view["faces"] = _mgr_face(VIEW) + _mgr_face(view["opp"])
+            view["name"] = _first(view["opp"])
+    except Exception:          # noqa: BLE001 - the game bar must never take a page down
+        view = None
+    components.html(f"<script>(function(){{{nav.now_script(view)}}})();</script>", height=0)
 
 
 # ---------------------------------------------------------------------------
@@ -5834,7 +5691,7 @@ def render_managers() -> None:
         note = (f"{titles}-time champion" if titles else
                 f"{seasons_in} season{'s' if seasons_in != 1 else ''} in the league")
         cards.append(
-            f'<div class="mcard{" me" if o == me else ""}" tabindex="0" role="button" '
+            f'<div class="mcard{" me" if o == me else ""}" data-mgr="{o}" tabindex="0" role="button" '
             f'aria-label="Flip {esc(team_of(o))}">'
             f'<div class="mc-in"><div class="mc-f"><em class="mc-rk">#{r["place"]}</em>{front}'
             f'<div class="mc-ft"><b>{esc(team_of(o))}</b>'
@@ -6825,6 +6682,7 @@ GROUP_PAGES = {"week": render_week, "keepers": render_keepers, "draft": render_d
                "playoffs": lambda leaf=None: render_chase() if leaf == "chase" else render_playoffs(),
                "league": render_league}
 
+render_bottom_bar()
 player_data_warning()
 if not (PAGE == "home" or (PAGE == "inseason" and GROUP == "week" and LEAF in ("matchup", None))):
     render_alerts()        # Home and Matchup already lead with the full to-do
@@ -6834,4 +6692,4 @@ if PAGE in PAGES:
 else:
     GROUP_PAGES[GROUP](LEAF)
 
-render_bottom_bar()
+render_now_playing()

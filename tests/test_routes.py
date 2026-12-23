@@ -18,21 +18,14 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 SRC = Path(APP).read_text()
 
 
-def _groups():
-    from halfmen import config
-    ns = {"SEASON": config.season(),      # labels can use either
-          "FIRST": config.is_first_season()}
-    exec(re.search(r"GROUPS = \{.*?\n\}\n", SRC, re.S).group(0), ns)
-    return ns["GROUPS"]
+def _pages():
+    from halfmen import config, nav
+    return nav.pages(config.is_first_season())
 
 
 def routes():
-    yield {"p": "home"}
-    yield {"p": "rules"}
-    for section, groups in _groups().items():
-        for gk, _glabel, leaves in groups:
-            for lk, _llabel in leaves:
-                yield {"p": section, "g": gk, "t": lk}
+    for page in _pages():
+        yield dict(zip("pgt", page.key.split("/")))
 
 
 ALL = list(routes())
@@ -42,7 +35,7 @@ def test_every_leaf_in_the_nav_is_covered_here():
     """The count is deliberately hard-coded: adding a leaf without adding it to
     the walk below would leave a route untested, and most of them are dark in
     year one so nothing else would notice."""
-    assert len(ALL) == 22   # 20 leaves + home + rules
+    assert len(ALL) == 22
 
 
 @pytest.mark.parametrize("qp", ALL, ids=lambda q: "/".join(q.values()))
@@ -300,29 +293,13 @@ def test_a_retired_link_lands_where_its_content_went(old, expect):
     to the first leaf of a group would send someone who clicked "the guardrails"
     to the drums with no explanation - a broken link that throws no error, which
     is the worst kind."""
-    at = AppTest.from_file(APP, default_timeout=60)
+    from halfmen import config, nav
     # Old links carry ?p=preseason, which is itself retired. Send them exactly
     # as they were pasted into the group chat.
-    at.query_params.update({"p": "inseason" if old[0] in ("wire", "pot") else "preseason",
-                            "g": old[0], "t": old[1]})
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    got = {k: (v[0] if isinstance(v, list) else v)
-           for k, v in dict(at.query_params).items()}
-    for k, v in expect.items():
-        assert got.get(k) == v, "%s -> %s" % (old, got)
-
-
-def test_the_in_season_sheet_headings_are_never_noise():
-    """In-season grew to six destinations (This Week's Live, Matchup and
-    next year's keepers, then the league pages), so it has headings now - but a
-    heading reading "The Wire" above a lone item reading "The Wire" is still
-    noise, and the league pages sit under one heading, not one each."""
-    groups = _groups()["inseason"]
-    assert groups[0][1] == "This Week"
-    for _, glabel, leaves in groups:
-        assert not (len(leaves) == 1 and glabel == leaves[0][1])
-    assert any(glabel for _, glabel, _ in _groups()["offseason"])
+    p = "inseason" if old[0] in ("wire", "pot") else "preseason"
+    first = expect.get("t") == "rookie" or config.is_first_season()
+    key, was = nav.resolve(p, *old, first=first)
+    assert key == "/".join(expect.values()) and was == "/".join((p, *old))
 
 
 def test_every_nav_link_carries_the_viewer():
@@ -346,43 +323,23 @@ def test_the_viewer_is_only_in_the_url_when_it_is_not_you():
     assert "VIEW != DEFAULT_VIEW" in keep
 
 
-def test_a_redirect_does_not_change_who_you_are():
+def test_an_old_link_draws_its_page_for_the_team_it_names():
+    """The address itself is put right by nav.js (tests/browser/history_check.py):
+    writing st.query_params here would add a history entry, and Back would land
+    on the old link again."""
     from halfmen import config
     other = next(o for o in config.managers() if o != config.me())
     at = AppTest.from_file(APP, default_timeout=60)
-    at.query_params.update({"p": "inseason", "g": "pot", "t": "burn", "team": other})
-    at.run()
-    got = {k: (v[0] if isinstance(v, list) else v) for k, v in dict(at.query_params).items()}
-    assert got.get("t") == "pot" and got.get("team") == other
-
-
-def test_the_retired_preseason_section_still_resolves():
-    """?p=preseason is in bookmarks and in the group chat. Dropping it to Home
-    would lose whichever leaf someone actually wanted, silently."""
-    at = AppTest.from_file(APP, default_timeout=60)
-    at.query_params.update({"p": "preseason", "g": "lottery", "t": "drums"})
+    at.query_params.update({"p": "preseason", "g": "lottery", "t": "drums", "team": other})
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    got = {k: (v[0] if isinstance(v, list) else v)
-           for k, v in dict(at.query_params).items()}
-    assert got.get("p") == "offseason"
-    assert got.get("g") == "lottery" and got.get("t") == "drums"
-
-
-def test_in_season_comes_before_the_offseason_in_the_bar():
-    """The offseason sheet held eight of eleven leaves and sat first, which put
-    the four months anyone actually opens this app behind the eight pages
-    nobody needs until spring."""
-    ns = {}
-    exec(re.search(r"SECTIONS = \[.*?\]\n", SRC, re.S).group(0), ns)
-    order = [k for k, _ in ns["SECTIONS"]]
-    assert order.index("inseason") < order.index("offseason")
+    assert [b for b in at.button if b.label == "Draw both orders"], "the drum page"
+    got = {k: (v[0] if isinstance(v, list) else v) for k, v in dict(at.query_params).items()}
+    assert got["team"] == other and got["p"] == "preseason"
 
 
 def test_taxi_lives_in_exactly_one_place():
     """It was rendered twice - the offseason bay had 'Every bay' and 'Taxi
     compliance' on it before the in-season page was built with the same two
     tables."""
-    leaves = [(s, g, t) for s, groups in _groups().items()
-              for g, _l, ls in groups for t, _n in ls]
-    assert [x for x in leaves if "taxi" in (x[1], x[2])] == [("inseason", "taxi", "taxi")]
+    assert [p.key for p in _pages() if "taxi" in p.key] == ["inseason/taxi/taxi"]

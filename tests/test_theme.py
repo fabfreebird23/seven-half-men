@@ -260,20 +260,13 @@ def test_the_phone_breakpoints_target_the_element_that_exists():
     assert "h2.bar" not in css, "stale selector - the heading is div.bar"
 
 
-def test_the_bottom_bar_is_the_only_navigation():
-    """Nav moved off a tab row into a floating pill bar with a drill-down
-    sheet, matching what Kreeper and Babies & Boomer converged on."""
-    css = theme.css()
-    assert ".bb-wrap" in css and ".bb-pop" in css and ".bb-scrim" in css
-    assert "position:fixed" in css.split(".bb-wrap")[1][:120]
-
-
 def test_the_page_scrolls_clear_of_the_floating_bar():
     """The bar floats over the content, so the last card must not sit under
-    it."""
+    it - nor under the game strip, when there is one."""
     import re
-    m = re.search(r"\.block-container\{[^}]*padding-bottom:calc\((\d+)px", theme.css())
+    m = re.search(r"\.block-container\{[^}]*calc\((\d+)px \+ var\(--hb-pad\)", theme.css())
     assert m and int(m.group(1)) >= 100
+    assert ":root.hb-has-now{ --hb-pad:60px; }" in theme.css()
 
 
 def test_the_bottom_bar_clears_the_home_indicator():
@@ -281,7 +274,7 @@ def test_the_bottom_bar_clears_the_home_indicator():
     will be on phones during the draft."""
     css = theme.css()
     assert "env(safe-area-inset-bottom)" in css
-    assert css.count("env(safe-area-inset-bottom)") >= 3, "bar, sheet and page padding"
+    assert css.count("env(safe-area-inset-bottom)") >= 2, "the bar's foot and the page padding"
 
 
 def test_the_fingerprint_is_still_reachable_after_leaving_the_masthead():

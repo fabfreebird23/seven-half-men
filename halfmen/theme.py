@@ -155,9 +155,6 @@ _TEMPLATE = """
     radial-gradient(55% 38% at 10% 0%, var(--acc) 0%, transparent 58%),
     radial-gradient(46% 34% at 100% 92%, var(--acc2) 0%, transparent 58%);
 }
-[data-testid="stAppViewContainer"] .main .block-container{
-  padding-top:1.4rem; padding-bottom:4rem; max-width:1160px;
-}
 html, body, [class*="css"], .stMarkdown, p, li, span, label{
   font-family:var(--f-body); color:var(--ink); font-variant-numeric:tabular-nums;
   -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
@@ -168,14 +165,10 @@ html, body, [class*="css"], .stMarkdown, p, li, span, label{
 /* A crimson band, the way the brand does it - the mark sits ON the colour
    rather than beside it. White wordmark here is display type at 26px and up,
    where 3:1 is the bar; every small label on the band is at 4.5 or better. */
-/* Streamlit's block container carries a large top padding, so a band that only
-   bleeds sideways leaves a dead strip above it. Pull it up the full padding and
-   put that space back inside the band. */
 .mast{ display:flex; align-items:baseline; gap:9px; line-height:1;
        background:var(--acc); color:#fff;
-       margin:-96px calc(50% - 50vw) 18px; padding:22px max(1.2rem, calc(50vw - 50%)) 16px;
-       border-radius:0 0 14px 14px; flex-wrap:wrap; }
-@media (max-width:640px){ .mast{ margin-top:-72px; padding-top:16px; } }
+       margin:0 calc(50% - 50vw); padding:calc(16px + env(safe-area-inset-top)) max(var(--block-pad), calc(50vw - 50%)) 14px;
+       border-radius:0 0 14px 14px; flex-wrap:nowrap; }
 /* full-bleed: pull out to the viewport edges, then pad back in to the
    content column so the wordmark still lines up with everything below. */
 .mast .the{ font-family:var(--f-script); font-size:24px; color:rgba(255,255,255,.94);
@@ -201,6 +194,7 @@ html, body, [class*="css"], .stMarkdown, p, li, span, label{
   letter-spacing:.02em; text-transform:uppercase; color:var(--ink);
   background:none; padding:0; margin:28px 0 14px;
 }
+.bar .g{ font:inherit; letter-spacing:inherit; color:inherit; }
 .bar::after{ content:""; flex:1; height:1px; background:var(--line2); order:2; }
 .bar .n{
   order:3; font-family:var(--f-data); font-size:10px; font-weight:500;
@@ -674,68 +668,144 @@ table.board td.rd{ background:var(--card2); font-family:var(--f-data); font-size
            border:1px solid var(--line2); color:var(--ink2); }
 .hat span.out{ opacity:.25; text-decoration:line-through; }
 
-/* ---- the bottom bar --------------------------------------------------
-   The only navigation. A floating pill rather than a full-width bar so it
-   reads as an object over the page rather than a browser chrome, and so the
-   content behind it stays visible. */
-.bb-wrap{ position:fixed; left:0; right:0; display:flex;
-          /* Clear of the iPhone home indicator - at 18px flat the pill sits in
-             the swipe zone, and this whole league will be on phones. */
-          bottom:max(18px, calc(env(safe-area-inset-bottom) + 8px));
-          justify-content:center; z-index:1000; pointer-events:none; }
-.bb{ pointer-events:auto; display:flex; gap:2px; background:rgba(16,18,24,.94);
-     backdrop-filter:blur(16px); border:1px solid var(--line2); border-radius:999px;
-     padding:7px; box-shadow:0 12px 36px rgba(0,0,0,.6); }
-.bb-link, [data-testid="stMarkdownContainer"] a.bb-link{
-  font-family:var(--f-display); font-weight:700; font-size:15px; letter-spacing:.04em;
-  text-transform:uppercase; color:var(--ink) !important; text-decoration:none !important;
-  border:none !important; border-radius:999px !important; white-space:nowrap; opacity:.55;
-  padding:10px 20px !important; cursor:pointer; transition:opacity .2s, background .25s; }
-.bb-link:hover{ opacity:.85; }
-.bb-link.active{ opacity:1; background:var(--acc) !important; color:var(--acc-ink) !important; }
+/* ---- the bottom bar: the site's only nav. A floating capsule of tabs, a
+   round search button beside it, and your game in a slim bar on top. The page scrolls underneath; the column above keeps room at its foot.
+   Built by nav.py, driven by static/nav.js. This is the one place on the site
+   that uses blur. It lives outside .stApp, so it sets its own type. */
+:root{ --hb-on:#ff3a69; --hb-sel:#c8063b; --hb-pad:0px; --hb-keys:0px; --hb-edge:rgba(255,255,255,.14); --hb-mat:rgba(30,27,28,.78);
+  --hb-mat-sheet:rgba(30,27,28,.88); --hb-soft:rgba(255,255,255,.1); --hb-blur:blur(24px) saturate(1.6); --hb-move:280ms;
+  --hb-foot:max(12px, calc(env(safe-area-inset-bottom) - 4px)); }
+:root.hb-has-now{ --hb-pad:60px; }
+#hm-bar{ font-family:var(--font-body); color:var(--ink); -webkit-tap-highlight-color:transparent; }
+:where(#hm-bar) :is(span, p, label, li){ font-family:inherit; color:inherit; }
+#hm-bar :is(button, input){ font-family:inherit; color:inherit; margin:0; }
+#hm-bar a{ color:inherit; text-decoration:none; }
+#hm-bar [hidden]{ display:none !important; }
+#hm-bar.enter .hb-bar{ animation:hb-in var(--hb-move) cubic-bezier(.22,1,.36,1); }
+@keyframes hb-in{ from{ transform:translateY(24px); } }
+.hb-fade{ position:fixed; left:0; right:0; bottom:0; height:calc(120px + var(--hb-foot)); z-index:990; pointer-events:none;
+  background:linear-gradient(to top, rgba(16,14,15,.9), rgba(16,14,15,.6) 45%, rgba(16,14,15,0)); }
+.hb-scrim{ position:fixed; inset:0; z-index:995; background:rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity var(--hb-move) cubic-bezier(.22,1,.36,1); }
+#hm-bar.open .hb-scrim{ opacity:1; pointer-events:auto; }
+.hb-bar{ position:fixed; left:0; right:0; bottom:var(--hb-foot); z-index:1000; margin:0 auto; width:min(440px, calc(100% - 24px)); height:60px; pointer-events:none; }
 
-.bb-scrim{ position:fixed; inset:0; background:rgba(0,0,0,0); pointer-events:none;
-           transition:background .25s; z-index:998; }
-.bb-scrim.on{ background:rgba(0,0,0,.5); pointer-events:auto; }
-.bb-pop{ position:fixed; left:50%;
-         bottom:max(84px, calc(env(safe-area-inset-bottom) + 74px)); transform:translate(-50%,10px) scale(.96);
-         width:min(340px, calc(100% - 32px)); background:var(--card2);
-         border:1px solid var(--line2); border-radius:16px; padding:8px;
-         box-shadow:0 16px 44px rgba(0,0,0,.6); opacity:0; pointer-events:none;
-         transition:opacity .2s ease, transform .2s ease; z-index:999; }
-.bb-pop.on{ opacity:1; pointer-events:auto; transform:translate(-50%,0) scale(1); }
-/* One flat sheet, no drill-down: the middle tap only ever existed because the
-   sheet could not hold every leaf, and it can. The sheet can outgrow a short
-   phone, so it scrolls rather than running off the top. */
-.bb-pop{ max-height:min(70vh, calc(100vh - 150px)); overflow-y:auto;
-         -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
-.bb-head{ display:flex; align-items:center; gap:9px; padding:8px 10px 10px;
-          position:sticky; top:-8px; background:var(--card2); z-index:1; }
-.bb-title{ font-family:var(--f-display); font-weight:700; font-size:15px;
-           text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
-/* group headings, not tappable rows - the leaves under them are the targets.
-   A group may carry an empty label, which renders no heading at all: two
-   destinations do not need sorting into categories. */
-.bb-group{ font-family:var(--f-data); font-size:9.5px; letter-spacing:.16em;
-           text-transform:uppercase; color:var(--acc); padding:11px 12px 5px; }
-.bb-group:first-of-type{ padding-top:2px; }
-.bb-item, [data-testid="stMarkdownContainer"] a.bb-item{
-  display:flex; align-items:center; justify-content:space-between; padding:12px;
-  border-radius:10px; font-size:13.5px; font-weight:600; color:var(--ink) !important;
-  text-decoration:none !important; cursor:pointer; transition:background .15s; }
-.bb-item:hover{ background:rgba(255,255,255,.05); }
-.bb-item.leaf{ font-weight:500; font-size:13px; }
-.bb-item.leaf.on{ background:var(--acc-soft); color:var(--acc) !important; }
+:is(.hb-tabs, .hb-round, .hb-nbg, .hb-sheet){ background:var(--hb-mat); border:1px solid var(--hb-edge); box-sizing:border-box;
+  -webkit-backdrop-filter:var(--hb-blur); backdrop-filter:var(--hb-blur); box-shadow:0 8px 24px rgba(0,0,0,.4); }
 
-/* the bar floats over the page, so the page needs room to scroll clear of it */
-[data-testid="stAppViewContainer"] .main .block-container{
-  padding-bottom:calc(120px + env(safe-area-inset-bottom)); }
+/* the tabs, and the highlight that slides between them */
+.hb-tabs{ --i:0; --n:4; position:absolute; left:0; right:68px; bottom:0; height:60px; padding:3px; border-radius:30px; display:flex; pointer-events:auto;
+  transform-origin:0 100%; transition:opacity 200ms cubic-bezier(.22,1,.36,1), transform var(--hb-move) cubic-bezier(.22,1,.36,1), visibility 0s; }
+.hb-ind{ position:absolute; left:3px; top:3px; bottom:3px; width:calc((100% - 6px) / var(--n)); border-radius:27px; background:var(--hb-soft);
+  transform:translateX(calc(var(--i) * 100%)); transition:transform var(--hb-move) cubic-bezier(.22,1,.36,1), opacity 200ms; }
+.hb-ind.off{ opacity:0; }
+.hb-tab{ position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  padding:0; border:0; border-radius:27px; background:none; cursor:pointer; }
+.hb-ic{ position:relative; width:24px; height:24px; transition:transform 200ms cubic-bezier(.22,1,.36,1); }
+.hb-i{ width:24px; height:24px; flex:none; display:block; }
+.hb-i.on{ position:absolute; inset:0; opacity:0; } .hb-i .cut{ stroke:#322d2f; }
+.hb-ic .hb-i{ transition:opacity 200ms cubic-bezier(.22,1,.36,1); }
+.hb-l{ font-size:12px; font-weight:500; line-height:16px; white-space:nowrap; }
+.hb-tab[aria-current]{ color:var(--hb-on) !important; } .hb-tab[aria-current] .hb-l{ font-weight:600; }
+.hb-tab[aria-current] .hb-i.on, .hb-mini .hb-i.on{ opacity:1; } .hb-tab[aria-current] .hb-i:not(.on), .hb-mini .hb-i:not(.on){ opacity:0; }
+.hb-tab[aria-expanded="true"]:not([aria-current]){ background:rgba(255,255,255,.06); }
+.hb-bar :is(.hb-tab, .hb-round):active .hb-ic, .hb-search:active > .hb-i{ transform:scale(.9); }
+
+/* the round buttons: search on the right; on the left, what the tabs shrink to */
+.hb-round{ position:absolute; bottom:0; width:60px; height:60px; border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; pointer-events:auto; transition:opacity 200ms cubic-bezier(.22,1,.36,1), transform var(--hb-move) cubic-bezier(.22,1,.36,1), visibility 0s; }
+.hb-search{ right:0; transform-origin:100% 100%; }
+.hb-search[aria-expanded="true"]{ color:var(--hb-on) !important; }
+.hb-round.hb-mini{ left:0; width:52px; height:52px; color:var(--hb-on) !important; opacity:0; visibility:hidden; transform:scale(1.15); transform-origin:0 100%; transition-delay:0s, 0s, var(--hb-move); }
+.hb-bar.mini .hb-mini{ opacity:1; visibility:visible; transform:none; transition-delay:0s; }
+.hb-bar.mini .hb-tabs{ opacity:0; visibility:hidden; transform:scale(.7); transition-delay:0s, 0s, var(--hb-move); }
+.hb-bar.mini .hb-search{ transform:scale(.8667); }
+
+/* your game */
+.hb-now{ position:absolute; left:0; right:0; bottom:68px; height:52px; padding:0 16px 0 8px; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  border-radius:26px; pointer-events:auto; }
+/* faded piece by piece: opacity on the whole bar would switch its blur off */
+.hb-now > *{ transition:opacity 200ms cubic-bezier(.22,1,.36,1); }
+.hb-bar.mini .hb-now{ left:60px; right:60px; bottom:0; }
+#hm-bar.open .hb-now{ pointer-events:none; } #hm-bar.open .hb-now > *{ opacity:0; }
+.hb-nbg{ position:absolute; inset:0; border-radius:26px; transform-origin:0 50%; }
+.hb-nl{ position:relative; display:flex; align-items:center; gap:8px; min-width:0; }
+.hb-nf{ display:flex; flex:none; } #hm-bar i.mf{ box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; overflow:hidden; border-radius:50%; border:2px solid var(--line2);
+  background:var(--card2); font-style:normal; font-size:12px; font-weight:700; } #hm-bar i.mf img{ width:100%; height:100%; object-fit:cover; display:block; }
+#hm-bar .hb-nf i.mf{ width:36px; height:36px; border-color:var(--acc); }
+#hm-bar .hb-nf i.mf + i.mf{ margin-left:-12px; border-color:var(--line2); }
+.hb-nt{ min-width:0; } .hb-nt :is(b, small), .hb-ns :is(b, small){ display:block; white-space:nowrap; }
+.hb-nt :is(b, small){ overflow:hidden; text-overflow:ellipsis; }
+.hb-nt b{ font-size:14px; font-weight:600; line-height:18px; } .hb-now small{ font-size:12px; line-height:16px; color:var(--ink2); }
+.hb-ns{ position:relative; flex:none; text-align:right; font-variant-numeric:tabular-nums; }
+.hb-ns b{ font-size:14px; font-weight:600; line-height:18px; } .hb-ns em{ font-style:normal; color:var(--ink); } .hb-ns small.on{ color:#55c4aa; }
+.hb-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.hb-bar.mini .hb-now{ padding:0 14px 0 8px; } #hm-bar .hb-bar.mini .hb-nf i.mf{ width:32px; height:32px; } #hm-bar .hb-bar.mini .hb-nf i.mf + i.mf{ margin-left:-16px; }
+.hb-bar.mini .hb-nt span{ display:none; } .hb-bar.mini .hb-ns b{ font-size:13px; } .hb-bar.mini :is(.hb-now, .hb-nl){ gap:6px; }
+
+/* the sheets: a section's pages, or search, risen from the bar. Closed means
+   visibility:hidden, so their links are out of the tab order. */
+.hb-sheet{ position:absolute; left:0; right:0; bottom:calc(68px + max(0px, var(--hb-keys) - 68px)); display:flex; flex-direction:column; overflow:hidden; border-radius:28px;
+  background:var(--hb-mat-sheet); box-shadow:0 16px 40px rgba(0,0,0,.5); pointer-events:auto;
+  max-height:calc(100vh - 80px - var(--hb-foot)); max-height:calc(100dvh - 80px - var(--hb-foot) - var(--hb-keys));
+  opacity:0; visibility:hidden; transform:translateY(32px) scale(.96); transform-origin:50% 100%;
+  transition:opacity 200ms cubic-bezier(.22,1,.36,1), transform var(--hb-move) cubic-bezier(.22,1,.36,1), visibility 0s var(--hb-move); }
+.hb-sheet.on{ opacity:1; visibility:visible; transform:none; transition-delay:0s; }
+.hb-scroll{ overflow-y:auto; overscroll-behavior:contain; padding:12px; min-height:0; scrollbar-width:none; }
+.hb-scroll::-webkit-scrollbar{ display:none; }
+.hb-scroll.more{ -webkit-mask-image:linear-gradient(to top, transparent, #000 56px); mask-image:linear-gradient(to top, transparent, #000 56px); }
+.hb-g + .hb-g{ margin-top:12px; } .hb-g.two + .hb-g.two{ margin-top:8px; }
+.hb-gl{ font-size:12px; font-weight:500; line-height:16px; color:var(--ink2); padding:0 12px 4px; }
+.hb-rows{ border-radius:16px; overflow:hidden; background:rgba(255,255,255,.06); }
+.hb-row{ position:relative; display:flex; align-items:center; gap:12px; min-height:46px; padding:0 12px; font-size:15px; font-weight:500; transition:background 120ms; }
+.hb-row .hb-i{ width:22px; height:22px; color:var(--hb-on); }
+.hb-row + .hb-row::before{ content:""; position:absolute; left:46px; right:0; top:0; height:1px; background:var(--line); }
+.hb-row:hover, .hb-row:active{ background:rgba(255,255,255,.06); }
+.hb-row:is([aria-current], .here){ background:var(--hb-sel); } .hb-row:is([aria-current], .here) :is(.hb-i, small){ color:#fff; }
+.hb-row small{ font-size:12px; font-weight:500; color:var(--ink2); } .hb-row span small{ display:block; }
+#hm-bar .hb-row:focus-visible{ outline-offset:-2px !important; border-radius:16px; }
+/* the team menu hangs from its chip in the masthead */
+#hb-sheet-me{ position:fixed; z-index:1000; left:auto; right:16px; top:68px; bottom:auto; width:min(340px, calc(100% - 24px)); max-height:calc(100dvh - 84px);
+  transform:translateY(-16px) scale(.96); transform-origin:100% 0; }
+#hb-sheet-me.on{ transform:none; }
+#hb-sheet-me .hb-row{ justify-content:space-between; min-height:44px; } #hb-sheet-me .hb-row + .hb-row::before{ left:12px; }
+#hb-sheet-me small{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #hb-sheet-me .hb-row span{ flex:none; }
+/* search */
+.hb-find{ flex:none; display:flex; align-items:center; gap:8px; height:44px; margin:12px 12px 0; padding:0 12px; border-radius:22px; background:var(--hb-soft); cursor:text; }
+.hb-find:focus-within{ outline:2px solid var(--ink); outline-offset:-2px; }
+.hb-find .hb-i{ width:20px; height:20px; color:var(--ink2); }
+.hb-find input{ flex:1; min-width:0; height:100%; border:0; padding:0; background:none; outline:none !important; font-size:16px; -webkit-appearance:none; appearance:none; }
+#hm-bar input::-webkit-search-cancel-button{ -webkit-appearance:none; appearance:none; width:20px; height:20px; border-radius:50%; background:rgba(255,255,255,.16)
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='white' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M7 7l6 6M13 7l-6 6'/%3E%3C/svg%3E"); cursor:pointer; }
+.hb-find input::placeholder{ color:var(--ink2); opacity:1; }
+.hb-g.two .hb-rows{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
+.hb-g.two .hb-row{ gap:8px; min-height:44px; padding:0 4px 0 10px; font-size:14px; white-space:nowrap; } .hb-g.two .hb-row::before{ display:none; }
+.hb-g.mgrs .hb-row{ min-height:52px; }
+.hb-none{ margin:0; padding:12px; font-size:14px; color:var(--ink2); }
+/* the frames that carry the bar's script take no space */
+[data-testid="stElementContainer"]:has(> iframe[srcdoc*="P.__hb"]), [data-testid="stElementContainer"]:has(> * > iframe[srcdoc*="P.__hb"]){ position:absolute; height:0; overflow:hidden; }
+/* changing page in place: what's left of the old page steps back until the new one replaces it */
+:root.hb-going [data-testid="stElementContainer"][data-stale="true"]:not(:has(.mast)){ opacity:.25 !important; pointer-events:none; transition:none !important; }
+
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ :root{ --hb-mat:var(--panel2); --hb-mat-sheet:var(--panel2); } }
+@media (prefers-reduced-transparency:reduce){ :root{ --hb-mat:var(--panel2); --hb-mat-sheet:var(--panel2); --hb-blur:none; } }
+@media (prefers-reduced-motion:reduce){ #hm-bar, #hm-bar *{ transition:none !important; animation:none !important; } }
+@media (max-width:640px){ #hb-sheet-me{ right:12px; } }
+@media (min-width:641px){ .hb-fade{ height:88px; } }
+
 
 /* ---- streamlit chrome ----------------------------------------------- */
 [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
-[data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"],
-#MainMenu, footer{ display:none !important; }
-[data-testid="stHeader"]{ height:0; min-height:0; background:transparent; }
+[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"],
+[data-testid="stAppDeployButton"], #MainMenu, footer{ display:none !important; }
+/* A block of our own HTML has no trailing <p> margin for Streamlit's -1rem to
+   cancel, so without this the next element climbs 16px into it. */
+[data-testid="stMarkdownContainer"]:not(:has(> :is(p, ul, ol):last-child)){ margin-bottom:0; }
+/* a block that only carries a stylesheet takes no space */
+[data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child){ display:none; }
+/* the page column: the bar floats over its foot, so it keeps room to scroll clear */
+[data-testid="stAppViewContainer"] .block-container{ --block-pad:32px; max-width:1240px;
+  padding:0 var(--block-pad) calc(108px + var(--hb-pad) + env(safe-area-inset-bottom)) !important; }
+@media (max-width:640px){ [data-testid="stAppViewContainer"] .block-container{ --block-pad:14px; } }
 
 .stTabs [data-baseweb="tab-list"]{ gap:6px; border-bottom:none; background:transparent;
   padding:0; margin-bottom:10px; flex-wrap:wrap; }
@@ -822,7 +892,7 @@ table.board td.rd{ background:var(--card2); font-family:var(--f-data); font-size
   .bar .n{ order:3; flex-basis:100%; margin-left:0; white-space:normal;
            line-height:1.4; letter-spacing:.1em; }
 
-  .mast{ gap:7px; flex-wrap:wrap; }
+  .mast{ gap:7px; padding-top:calc(12px + env(safe-area-inset-top)); padding-bottom:12px; }
   .mast .name{ font-size:26px; }
   .mast .the{ font-size:19px; }
   .mast .yr{ font-size:9.5px; letter-spacing:.1em; }
@@ -869,19 +939,14 @@ table.board td.rd{ background:var(--card2); font-family:var(--f-data); font-size
   svg.liq .wv, svg.liq .bob{ animation:none !important; }
 }
 
-/* ---- whose phone it is: the team chip on the masthead + its dropdown ---- */
-.mast .mechip{ display:inline-flex; align-items:center; gap:7px; align-self:center; cursor:pointer;
-  user-select:none; background:rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.35);
-  border-radius:999px; padding:3px 12px 3px 3px; font-family:var(--f-body); font-size:12px;
-  font-weight:600; color:#fff; white-space:nowrap; text-transform:none; letter-spacing:0; }
-.mast .mechip i{ font-style:normal; opacity:.75; }
-.mast .mechip .av{ width:22px; height:22px; border-radius:50%; background:#fff; color:var(--acc);
-  display:inline-flex; align-items:center; justify-content:center; font-family:var(--f-display);
-  font-weight:800; font-size:10px; }
-.bb-pop.bb-pop-me{ top:70px; bottom:auto; left:auto; right:16px; transform:translateY(-8px) scale(.98);
-  width:min(300px, calc(100% - 32px)); }
-.bb-pop.bb-pop-me.on{ transform:none; }
-.bb-item .sub{ font-size:11px; font-weight:500; color:var(--dim); margin-left:10px; white-space:nowrap; float:right; }
+/* ---- whose phone it is: the team chip on the masthead (its menu is in the bar) ---- */
+.mast .mechip{ display:inline-flex; align-items:center; gap:8px; align-self:center; cursor:pointer; min-width:0;
+  user-select:none; background:rgba(0,0,0,.24); border:0; border-radius:999px; padding:0 12px 0 4px; height:36px;
+  font-family:var(--f-body); font-size:13px; font-weight:600; color:#fff; white-space:nowrap; text-transform:none; letter-spacing:0; }
+.mast .mechip:hover, .mast .mechip[aria-expanded="true"]{ background:rgba(0,0,0,.36); }
+.mast .mechip b{ font:inherit; color:inherit; overflow:hidden; text-overflow:ellipsis; }
+.mast .mechip i.mf{ width:28px; height:28px; border:0; flex:none; opacity:1; }
+.mast .mechip svg{ width:14px; height:14px; flex:none; opacity:.85; }
 @media (max-width:640px){ .mast .mechip{ margin-left:auto; } .mast .yr{ display:none; } }
 
 /* ---- weekly screens ported from the Kreeper hub (see the aliases in :root) ---- */

@@ -12,7 +12,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from halfmen import config, sleeper, storage
+from halfmen import config, playoff_home, sleeper, storage
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 ME = config.me()
@@ -21,6 +21,9 @@ ME = config.me()
 @pytest.fixture(autouse=True)
 def clean_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    # These are the regular season's Home. The playoffs have a front page of
+    # their own (tests/test_playoff_weeks.py), whatever today's date is.
+    monkeypatch.setattr(playoff_home, "nfl_week", lambda: 0)
     st.cache_data.clear()
     yield
     st.cache_data.clear()
