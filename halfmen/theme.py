@@ -183,7 +183,7 @@ html, body, [class*="css"], .stMarkdown, p, li, span, label{
    full-strength accent - the loudest thing on the page and the worst contrast
    on it at the same time. */
 .bar{
-  display:flex; align-items:center; gap:0 .15em;
+  display:flex; align-items:center; gap:0 .2em;
   font-family:var(--f-display); font-weight:800; font-size:29px;
   letter-spacing:.02em; text-transform:uppercase; color:var(--ink);
   background:none; padding:0; margin:28px 0 14px;
@@ -766,7 +766,9 @@ table.board td.rd{ background:var(--card2); font-family:var(--f-data); font-size
 /* the frames that carry the bar's script take no space */
 [data-testid="stElementContainer"]:has(> iframe[srcdoc*="P.__hb"]), [data-testid="stElementContainer"]:has(> * > iframe[srcdoc*="P.__hb"]){ position:absolute; height:0; overflow:hidden; }
 /* changing page in place: what's left of the old page steps back until the new one replaces it */
-:root.hb-going [data-testid="stElementContainer"][data-stale="true"]:not(:has(.mast)){ opacity:.25 !important; pointer-events:none; transition:none !important; }
+:root.hb-going [data-testid="stElementContainer"][data-stale="true"]:not(:has(.mast)){ animation:hb-old 1s linear both; pointer-events:none; transition:none !important; }
+/* then goes: its stylesheet is dropped before it is, and unstyled leftovers would show under the new page */
+@keyframes hb-old{ from{ opacity:.6; } 15%, 55%{ opacity:.25; } to{ opacity:0; } }
 
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ :root{ --hb-mat:var(--panel2); --hb-mat-sheet:var(--panel2); } }
 @media (prefers-reduced-transparency:reduce){ :root{ --hb-mat:var(--panel2); --hb-mat-sheet:var(--panel2); --hb-blur:none; } }
@@ -872,7 +874,7 @@ table.board td.rd{ background:var(--card2); font-family:var(--f-data); font-size
   /* The section heading is a flex row of title + rule + eyebrow, and the
      eyebrow is nowrap, so on a phone it shoved the whole row past the viewport.
      Drop the eyebrow to its own line instead. */
-  .bar{ flex-wrap:wrap; font-size:24px; gap:10px; }
+  .bar{ flex-wrap:wrap; font-size:24px; gap:8px .2em; }
   .bar::after{ order:2; }
   .bar .n{ order:3; flex-basis:100%; margin-left:0; white-space:normal;
            line-height:1.4;  }
@@ -1950,6 +1952,8 @@ a.alert-strip b{ color:var(--ink); } a.alert-strip em{ font-style:normal; font-w
   [data-testid="stMarkdownContainer"] .kx .mm-s span{ white-space:normal; line-height:1.25; }
   .kx .hmx-r.hd i{ display:none; }
   .kx .mc-h{ font-size:15px; }
+  .kx .mc-ft b{ font-size:15px; line-height:1.15; white-space:normal; }
+  .kx .mc-ft{ padding:8px 12px; }
   .kx.xb-tiles b{ white-space:normal; line-height:1.05; }
 }
 .kx .hmx-r.hd i{ font-style:normal; }
