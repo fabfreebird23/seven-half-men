@@ -18,6 +18,9 @@ from collections import Counter
 from typing import Dict, List
 
 import re
+import sys
+import threading
+
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -31,8 +34,6 @@ def _fresh_halfmen() -> None:
     built from different files, or predates this guard, forget every halfmen
     module so the imports below load fresh. Plain reruns keep them. Same fix
     as the Kreeper, B&B and Draft Room apps."""
-    import hashlib
-    import sys
     # The test suite runs this file with halfmen modules it has patched;
     # dropping them would throw the patches away.
     if "pytest" in sys.modules:
@@ -54,12 +55,16 @@ def _fresh_halfmen() -> None:
     halfmen._fingerprint = fp
 
 
-_fresh_halfmen()
+# One visitor at a time: two first loads after a deploy could drop the modules
+# out from under each other and crash. The lock lives on `sys` because this
+# file runs again, from the top, for everyone.
+with sys.__dict__.setdefault("_halfmen_lock", threading.RLock()):
+    _fresh_halfmen()
 
-from halfmen import (adp_board, agenda, config, draftboard, engine, history, lottery,
-                     live, minutes, nav, voice, phase, playoff_home, playoffs, playoffs_view, recap, cover,
-                     gameday, picks, pot, remote, rulebook, season, sleeper, stakes, storage,
-                     taxi, theme, tradeblock, valueboard)
+    from halfmen import (adp_board, agenda, config, draftboard, engine, history, lottery,
+                         live, minutes, nav, voice, phase, playoff_home, playoffs, playoffs_view, recap, cover,
+                         gameday, picks, pot, remote, rulebook, season, sleeper, stakes, storage,
+                         taxi, theme, tradeblock, valueboard)
 
 st.set_page_config(page_title="7½ Men", page_icon="🏈", layout="wide")
 
