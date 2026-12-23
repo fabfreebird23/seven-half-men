@@ -69,3 +69,16 @@ def test_the_money_strip_on_home_pays_the_same(monkeypatch, tmp_path):
     strip = _text(next(m.value for m in at.markdown if 'class="mstrip"' in m.value))
     assert "Winner $522 $480 + $42" in strip and "Runner-up $214 $200 + $14" in strip
     assert "Third $127 $120 + $7" in strip and "The Chase $127 $120 + $7" in strip
+
+
+def test_the_shares_add_up_to_the_whole_pot():
+    """The written split: the first $120 to the Chase winner, then 60/20/10/10
+    to champion, runner-up, third and the Chase winner, to the dollar."""
+    assert config.overflow_split() == {"first": 60, "second": 20, "third": 10, "chase": 10}
+    for total in range(0, 801):
+        bids = {str(i): min(100, max(0, total - 100 * i)) for i in range(8)}
+        s = pot.settle(bids)
+        shares = (s.chase_total, s.to_champion, s.to_second, s.to_third)
+        assert s.total == total and sum(shares) == total and min(shares) >= 0
+        assert s.to_chase == min(total, 120)
+        assert total < 120 or s.chase_total == s.third_total

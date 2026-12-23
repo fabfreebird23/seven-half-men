@@ -331,8 +331,8 @@ def sections() -> List[tuple]:
    ["Runner-up", "$%d  (%d%%)" % (_prize("second"), _split()["second"])],
    ["Third", "$%d  (%d%%)" % (_prize("third"), _split()["third"])],
  ]),
- ("note", "Whether the buy-in escalates after 2026 is <b>still an open vote</b> — see the front "
-          "page. Because the pot cap is derived from the third-place prize, raising the buy-in "
+ ("note", "<b>The buy-in stays flat</b> (voted 2026-08-30, 4&ndash;3 over $10 more each year). "
+          "Because the pot cap is derived from the third-place prize, raising the buy-in "
           "raises the consolation ceiling with it automatically."),
  ("p", "<b>The pot cap is the third-place prize, not a fixed number.</b> It was a flat $200 "
        "until August 2026, and that turned out to be a mistake: against an $800 pool a bubble "

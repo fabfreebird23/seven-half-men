@@ -850,10 +850,10 @@ def render_pot_strip() -> None:
     rows = season.standings()
     if not rows:
         return
-    spent = sum(r["spent"] for r in rows)
     cap = int(pot.cap_amount()[0])
     pool = int(config.buy_in() or 0) * len(rows)
-    cash = _po_money()["cash"]          # the settlement's own numbers: prize + overflow
+    money = _po_money()
+    spent, cash = money["pot"], money["cash"]          # the settlement's own numbers: prize + overflow
     prize = {k: int(round(pot.prize(k) or 0)) for k in ("first", "second", "third")}
     extra = lambda place, k: "$%d + $%d" % (prize[k], cash[place] - prize[k]) if cash[place] > prize[k] else ""
     me = next((r for r in rows if r["owner_id"] == VIEW), None)
@@ -4504,11 +4504,11 @@ def render_pot(leaf=None):
                  "note": "before any FAAB changed hands by trade"},
             ])
         else:
-            spent_total = sum(b.spent for b in settlement.bills)
+            spent_total = settlement.total
             pool = int(fr["budget"]) * len(settlement.bills)
             _ovr = config.overflow_split()
             cap = int(settlement.cap)
-            over = max(0, spent_total - cap)
+            over = settlement.overflow
             to_chase = settlement.chase_total      # the cap and his cut of the overflow
             mine = next((b for b in settlement.bills if b.owner_id == VIEW), None)
             budget = int(fr["budget"])
