@@ -297,6 +297,49 @@
       "sub": "the week's top score",
       "week": 14
     },
+    "15": {
+      "buried": "LUCAS'S BENCH",
+      "feat": "TOP SCORE: 162.9",
+      "feats": [],
+      "first": "Clayton",
+      "headline": "Clayton 162.9",
+      "heat": 35.59435377469321,
+      "kind": "biggest",
+      "lines": [
+        "LUCAS'S BENCH",
+        "THE CHASE",
+        "DEVIN UP 4"
+      ],
+      "link": "?p=inseason&g=week&t=live",
+      "month": "DEC 2026",
+      "others": [
+        {
+          "headline": "Lucas's bench, 46.2",
+          "link": "?p=inseason&g=week&t=live",
+          "short": "LUCAS'S BENCH",
+          "sub": "points his best lineup would have added"
+        },
+        {
+          "headline": "The Chase is real",
+          "link": "?p=inseason&g=playoffs&t=chase",
+          "short": "THE CHASE",
+          "sub": "Thad at 8\u201318, and a $120 pot to play for"
+        },
+        {
+          "headline": "Devin, up 4",
+          "link": "?p=home",
+          "short": "DEVIN UP 4",
+          "sub": "the biggest climb on his draft seed"
+        }
+      ],
+      "owner": "1001531274030305280",
+      "pts": "162.9",
+      "short": "CLAYTON 163",
+      "star": "SMITH-NJIGBA.",
+      "star_pts": "42.1. NOT BAD.",
+      "sub": "the week's top score",
+      "week": 15
+    },
     "2": {
       "first": "Clayton",
       "headline": "Clayton's bench, 46.2",
