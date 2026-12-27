@@ -134,6 +134,7 @@ def test_no_transaction_log_leaves_the_draft_as_the_answer(league, monkeypatch):
 
 def test_he_does_not_use_up_a_rookie_slot_on_the_board(league, monkeypatch):
     h = league(DROP, CLAIM)
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"lucas": ["love", "price"]})
     monkeypatch.setattr(valueboard.draftboard, "owned_rounds", lambda lid, season: {
         "lucas": Counter({r: 1 for r in range(1, 17)})})

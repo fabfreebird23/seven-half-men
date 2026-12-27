@@ -47,6 +47,7 @@ def league(monkeypatch):
 
     def price(players, *trades):
         monkeypatch.setattr(draftboard.sleeper, "get_traded_picks", lambda lid: list(trades))
+        monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
         monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"a": list(players)})
         return {r["player_id"]: r for r in valueboard.rows("x", 2026, hist=Hist())}
     yield price

@@ -478,7 +478,9 @@ def contract_card(p) -> str:
             "pick" if (sur or 0) >= 3 else "")
 
     chips = []
-    if p.kind == "rookie":
+    if p.kind == "taxi":
+        chips.append('<span class="chip mag">Taxi</span>')
+    elif p.kind == "rookie":
         chips.append('<span class="chip mag">Rookie keeper</span>')
     elif p.kind == "franchise":
         chips.append('<span class="chip solid">Franchise</span>')
@@ -498,7 +500,9 @@ def contract_card(p) -> str:
             "good" if sur > 0 else "bad" if sur < 0 else "", theme.signed(sur)))
 
     price = ('<div class="rd">R%d</div><div class="sub">cost</div>' % p.final_round
-             if p.final_round else '<div class="rd">&mdash;</div><div class="sub">no price</div>')
+             if p.final_round else
+             '<div class="rd">Free</div><div class="sub">no pick</div>' if p.kind == "taxi"
+             else '<div class="rd">&mdash;</div><div class="sub">no price</div>')
 
     face = ('<img class="cface" src="https://sleepercdn.com/content/nfl/players/thumb/%s.jpg" alt="" '
             'onerror="this.style.visibility=\'hidden\'">' % esc(p.player_id)) if getattr(p, "player_id", None) else ""
@@ -508,6 +512,7 @@ def contract_card(p) -> str:
             '<div class="tags2">%s</div>%s</div>'
             '<div class="price">%s</div></div>') % (
         rail, esc(p.name), esc(p.position),
+        "" if p.kind == "taxi" else
         theme.pips(p.year, franchise=(p.kind == "franchise"), rookie=(p.kind == "rookie")),
         "".join(chips),
         ('<div class="tiny" style="margin-top:8px">%s</div>' % esc(p.reason)) if p.reason else "",
@@ -2963,6 +2968,9 @@ def _ladder_steps(r: dict) -> list:
     the contract cards on Home, so the two can never disagree."""
     nxt = SEASON + 1
     max_years = int(config.keeper_rules()["max_years"])
+    if r.get("kind") == "taxi":
+        # Two seasons at most, and next year is his second.
+        return [(str(nxt), "taxi, free"), (str(nxt + 1), "a keeper slot")]
     if r.get("kind") == "rookie":
         return [(str(nxt), "R%d" % r["cost"]), ("then", "no clock")]
     y = int(r.get("year") or 1)
@@ -2980,7 +2988,9 @@ def _ladder_steps(r: dict) -> list:
 _BUMPED = " &middot; bumped to a pick you own"
 
 
-def _keeper_outlook_rows(owner: str) -> list:
+def _keeper_outlook_rows(owner: str, repriced: Dict[str, "engine.Price"] = None) -> list:
+    """`repriced` replaces the board's price for anybody the page has moved,
+    which is a player brought up off taxi."""
     nxt = SEASON + 1
     kr = config.keeper_rules()
     max_years = int(kr["max_years"])
@@ -2989,12 +2999,20 @@ def _keeper_outlook_rows(owner: str) -> list:
     for r in value_rows():
         if str(r["owner_id"]) != str(owner) or r.get("position") not in ("QB", "RB", "WR", "TE"):
             continue
+        p_ = (repriced or {}).get(str(r["player_id"]))
+        if p_:
+            r = {**r, "kind": p_.kind, "cost": p_.final_round, "year": p_.year, "surplus": p_.surplus,
+                 "bumped": p_.bumped, "eligible": p_.eligible, "reason": p_.reason,
+                 "from_rookie_draft": p_.from_rookie_draft}
         meta = pmap.get(str(r["player_id"])) or {}
         x = {"_pid": str(r["player_id"]), "name": r["name"], "Pos": r["position"],
              "adp": r.get("adp_rank"), "adp_rd": r.get("adp"), "nfl": meta.get("team") or "",
              "Rookie": r["kind"] == "rookie", "cost": r.get("cost"), "Value": r.get("surplus"),
-             "ladder": [], "how": "", "blocked": ""}
-        if not r.get("eligible") or not r.get("cost"):
+             "ladder": [], "how": "", "blocked": "", "Taxi": r["kind"] == "taxi"}
+        if x["Taxi"]:
+            x["ladder"] = _ladder_steps(r)
+            x["how"] = "On taxi &middot; no pick, no keeper slot"
+        elif not r.get("eligible") or not r.get("cost"):
             x["blocked"] = esc(r.get("reason") or "can't be kept")
             x["Value"] = None
         elif x["Rookie"]:
@@ -3015,17 +3033,17 @@ def _keeper_outlook_rows(owner: str) -> list:
     # everyone else, best keeper value first.
     n_reg, n_rook = int(kr["regular"]), int(kr["rookie"])
     # A keeper worth less than the pick he costs isn't kept: leave the slot open.
-    cands = [x for x in rows if x["Value"] is not None and x["Value"] > 0]
+    cands = [x for x in rows if x["Value"] is not None and x["Value"] > 0 and not x["Taxi"]]
     rook = sorted((x for x in cands if x["Rookie"]), key=lambda x: -x["Value"])[:n_rook]
     reg = sorted((x for x in cands if not x["Rookie"]), key=lambda x: -x["Value"])[:n_reg]
     keep_ids = [x["_pid"] for x in rook + reg]
     for x in rows:
-        x["verdict"] = "keep" if x["_pid"] in keep_ids else "blocked" if x["blocked"] else "cut"
+        x["verdict"] = "taxi" if x["Taxi"] else "keep" if x["_pid"] in keep_ids else "blocked" if x["blocked"] else "cut"
         x["slot"] = "rookie" if x in rook else "regular"
     cuts = sorted((x for x in rows if x["verdict"] == "cut" and x["Value"] is not None), key=lambda x: -x["Value"])
     if cuts:
         cuts[0]["verdict"] = "next"
-    order = {"keep": 0, "next": 1, "cut": 2, "blocked": 3}
+    order = _VERDICT_ORDER
     rows.sort(key=lambda x: (order[x["verdict"]], -(x["Value"] if x["Value"] is not None else -99)))
     return rows
 
@@ -3036,7 +3054,8 @@ def _headshot(pid: str) -> str:
 
 
 _VERDICT = {"keep": ("keep", "good"), "next": ("first out", "amber"), "cut": ("cut", ""),
-            "blocked": ("blocked", "bad")}
+            "blocked": ("blocked", "bad"), "taxi": ("taxi", "good")}
+_VERDICT_ORDER = {"keep": 0, "taxi": 1, "next": 2, "cut": 3, "blocked": 4}
 
 
 def _keeper_card_html(r: dict) -> str:
@@ -3059,17 +3078,37 @@ def _keeper_card_html(r: dict) -> str:
             f'<div class="kc-how">{r["how"] or "&nbsp;"} &middot; {adp}</div></div>{val}</div>')
 
 
-def _render_slip_outlook(me: str, on_slip: Dict[str, "engine.Price"]) -> None:
+def _render_slip_taxi(parked: list, squad: list, up_key: str, pmap: dict) -> None:
+    """The taxi spots, under the keepers they are not part of. Bringing somebody
+    up is a preview, like the rest of the page: it re-prices the slip above and
+    saves nothing."""
+    slots = int(config.taxi_rules()["slots"])
+    left = slots - len(parked)
+    theme.bar("Your taxi in %d" % (SEASON + 1), "%d of %d spots &middot; free, and outside your %d keepers" % (
+        len(parked), slots, int(config.keeper_rules()["total"])))
+    st.markdown("".join(contract_card(p) for p in parked) + (
+        '<div class="banner"><b>%d open spot%s.</b> Only a rookie you draft in %d can fill %s.</div>' % (
+            left, "" if left == 1 else "s", SEASON + 1, "it" if left == 1 else "one") if left else ""),
+        unsafe_allow_html=True)
+    if squad:
+        st.multiselect("Bring up from taxi", squad, key=up_key, placeholder="Nobody. They stay on taxi",
+                       format_func=lambda x: (pmap.get(x) or {}).get("full_name") or x,
+                       help="Shows what he costs on the active roster. A promotion is permanent, "
+                            "and nothing here is saved or sent to Sleeper.")
+
+
+def _render_slip_outlook(me: str, on_slip: Dict[str, "engine.Price"],
+                         repriced: Dict[str, "engine.Price"] = None) -> None:
     """What used to be the in-season "2027 Keepers" page, under the slip it
     duplicated: what the slip means for the rest of this season, and every
     player on the roster priced year by year. Keep / first-out / cut come from
     the slip above, so the two can never tell you different things."""
     nxt = SEASON + 1
-    rows = _keeper_outlook_rows(me)
+    rows = _keeper_outlook_rows(me, repriced)
     if not rows:
         return
     for r in rows:
-        if r["verdict"] != "blocked":
+        if r["verdict"] not in ("blocked", "taxi"):
             r["verdict"] = "keep" if r["_pid"] in on_slip else "cut"
         # The bump depends on who else is on the slip, so a player on THIS slip
         # shows the round he lands on here, not in the league-wide projection.
@@ -3082,7 +3121,7 @@ def _render_slip_outlook(me: str, on_slip: Dict[str, "engine.Price"]) -> None:
                   key=lambda r: -r["Value"])
     if cuts:
         cuts[0]["verdict"] = "next"
-    order = {"keep": 0, "next": 1, "cut": 2, "blocked": 3}
+    order = _VERDICT_ORDER
     rows.sort(key=lambda r: (order[r["verdict"]], -(r["Value"] if r["Value"] is not None else -99)))
     keeps = [r for r in rows if r["verdict"] == "keep"]
     blocked = [r for r in rows if r["verdict"] == "blocked"]
@@ -4256,11 +4295,21 @@ def render_keepers(leaf=None):
             hist = history.build(LG)
             owned = keeper_picks().get(VIEW, Counter())
             value_rows()              # installs the keeper-value curve
-            slip = valueboard.slip(my_players, owned, hist=hist, pmap=pmap)
+            # Taxi carries over free, so those players sit in their own spots
+            # and take no keeper slot or pick - unless he brings one up.
+            stay = taxi.staying((my_roster or {}).get("taxi"), hist, SEASON)
+            up_key = f"slip_up_{VIEW}"
+            up = [x for x in st.session_state.get(up_key, []) if x in stay]
+            squad, stay = stay, [x for x in stay if x not in up]
+            active = [str(x) for x in my_players if str(x) not in stay]
+            slip = valueboard.slip(active, owned, hist=hist, pmap=pmap)
+            parked = [valueboard.price_for(x, hist=hist, pmap=pmap, stays_on_taxi=True) for x in stay]
+            _n = Counter("rookie" if p_.kind == "rookie" else "regular" for p_ in slip)
             _tot = engine.total_surplus(slip)
             _best = max(slip, key=lambda p: p.surplus or -99, default=None)
-            st.markdown(_bh("ink", "Your slip · %d keepers · %d regular, %d rookie, %d franchise" % (
-                len(slip), int(kr["regular"]), int(kr["rookie"]), int(config.franchise_rules()["slots"])),
+            st.markdown(_bh("ink", "Your slip · %d of %d keepers · %d of %d regular, %d of %d rookie" % (
+                len(slip), int(kr["total"]), _n["regular"], int(kr["regular"]), _n["rookie"], int(kr["rookie"]))
+                            + (" · %d on taxi" % len(stay) if stay else ""),
                             theme.signed(_tot),
                             "keeper value across the slip" + (
                                 f' — <b>{esc(_best.name)}</b> at R{_best.final_round} is the best of it'
@@ -4272,7 +4321,13 @@ def render_keepers(leaf=None):
                 for e in errs:
                     st.markdown('<div class="banner" style="border-color:var(--bad);'
                                 'color:var(--bad)">%s</div>' % esc(e), unsafe_allow_html=True)
-            _render_slip_outlook(VIEW, {str(p_.player_id): p_ for p_ in slip})
+            _render_slip_taxi(parked, squad, up_key, pmap)
+            on_slip = {str(p_.player_id): p_ for p_ in slip}
+            repriced = {}
+            for x in up:
+                repriced[x] = on_slip.get(x) or engine.allocate(
+                    [valueboard.price_for(x, hist=hist, pmap=pmap)], owned)[0]
+            _render_slip_outlook(VIEW, on_slip, repriced)
 
 
         # ---------------------------------------------------------------- value board
@@ -4310,6 +4365,8 @@ def render_keepers(leaf=None):
                 rows_vb = []
                 for r in ranked:
                     tags = []
+                    if r["kind"] == "taxi":
+                        tags.append("on taxi")
                     if r["kind"] == "rookie":
                         tags.append("rookie slot")
                     if r["from_rookie_draft"]:
@@ -4322,7 +4379,7 @@ def render_keepers(leaf=None):
                     rows_vb.append(
                         f'<div class="wv{" me" if r["owner_id"] == VIEW else ""}">{_ph_img(r["player_id"], "xl-f")}'
                         f'<div class="wv-n"><b>{esc(r["name"])}</b><span>{esc(r["position"])} &middot; {esc(team_of(r["owner_id"]))}</span></div>'
-                        f'<div class="wv-c"><b>{"R%d" % r["cost"] if r["cost"] else "&mdash;"}</b>'
+                        f'<div class="wv-c"><b>{"R%d" % r["cost"] if r["cost"] else "Free" if r["kind"] == "taxi" else "&mdash;"}</b>'
                         f'<span>{_dtxt(r)} &middot; market {"R%d" % r["adp"] if r["adp"] else "&mdash;"}</span></div>'
                         f'<div class="wv-b"><i class="{"neg" if (sv or 0) < 0 else ""}" style="width:{max(3, 100 * abs(sv or 0) / vmax):.0f}%"></i></div>'
                         f'<em class="{"neg" if (sv or 0) < 0 else ""}">{theme.signed(sv)}</em>'
@@ -6076,6 +6133,8 @@ def _tb_value_chip(pid: str) -> str:
     r = next((x for x in value_rows() if str(x.get("player_id")) == str(pid)), None)
     if r and r.get("eligible") and r.get("cost"):
         return f' <span class="kv" title="Keepable in {SEASON + 1} at this round">{SEASON + 1} R{r["cost"]}</span>'
+    if r and r["kind"] == "taxi":
+        return f' <span class="kv" title="Can stay on taxi in {SEASON + 1} if you have a spot free">{SEASON + 1} taxi</span>'
     return f' <span class="kv neg" title="No {SEASON + 1} keeper price">Rental</span>'
 
 
@@ -6386,6 +6445,7 @@ def render_trade_analyzer() -> None:
             t, k, r = worth(pid)
             total += t + k
             price = ("keeps at R%d" % r["cost"]) if r.get("cost") and r.get("eligible") else (
+                "stays on taxi if they have a spot" if r.get("kind") == "taxi" else
                 "can't be kept" if r else "price unknown")
             lines.append((sd["po"][pid], t + k, "%s &middot; %d now + %d contract" % (price, round(t), round(k))))
         for key in sd["picks"]:

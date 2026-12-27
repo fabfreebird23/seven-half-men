@@ -55,6 +55,7 @@ def test_the_suggested_slip_and_its_validation(who, ninths, want):
 @pytest.mark.parametrize("who, ninths, want", CASES)
 def test_the_board_every_other_page_reads(monkeypatch, who, ninths, want):
     """Home, the wire, the trade block and the trade analyzer all quote these."""
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": list(who)})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.draftboard, "owned_rounds", lambda lid, season: {"o": picks(ninths)})

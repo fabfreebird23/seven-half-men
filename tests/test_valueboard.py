@@ -75,11 +75,13 @@ def test_an_ordinary_keeper_prices_off_his_draft_round():
 
 def test_the_board_is_empty_before_anyone_is_rostered(monkeypatch):
     """The honest answer pre-draft, rather than a placeholder."""
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {})
     assert valueboard.rows("x", 2026, hist=FakeHistory()) == []
 
 
 def test_the_board_sorts_by_surplus(monkeypatch):
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": ["1", "2", "3"]})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.draftboard, "owned_rounds",
@@ -102,6 +104,7 @@ def test_the_board_sorts_by_surplus(monkeypatch):
 def test_prices_account_for_the_bump(monkeypatch):
     """Each keeper uses up one pick, so a price is only true in the context
     of the rest of that manager's slip."""
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": ["1", "3"]})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.draftboard, "owned_rounds",
@@ -117,6 +120,7 @@ def test_prices_account_for_the_bump(monkeypatch):
 def test_the_tag_is_worth_most_on_a_late_find(monkeypatch):
     """Frozen at the most EXPENSIVE round ever paid, so a player whose market
     ran away from a cheap peak banks the most."""
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": ["1", "3"]})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player",
@@ -129,6 +133,7 @@ def test_the_tag_is_worth_most_on_a_late_find(monkeypatch):
 
 
 def test_players_short_of_the_wall_rank_below_those_at_it(monkeypatch):
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": ["1", "3"]})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None, **k: 1)
@@ -140,6 +145,7 @@ def test_players_short_of_the_wall_rank_below_those_at_it(monkeypatch):
 # ------------------------------------------- dropping does not launder a price
 
 def _fa_setup(monkeypatch, hist, adp_rows):
+    monkeypatch.setattr(valueboard, "on_taxi", lambda lid: {})
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard, "table_items", lambda: adp_rows.items())

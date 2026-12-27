@@ -62,7 +62,7 @@ class Price:
     player_id: str
     name: str
     position: str
-    kind: str                      # regular | rookie | franchise
+    kind: str                      # regular | rookie | franchise | taxi
     year: int                      # keeper year this would be (1-based)
     base_round: Optional[int]      # the rule's price before any bump
     final_round: Optional[int]     # where he actually lands
@@ -91,6 +91,8 @@ class Price:
         to rounds_surplus when either half is unknown. The rounds measure
         scored an elite player kept early as ~0 - his 1st-round pick would only
         have landed whoever was left once every team's keepers were gone."""
+        if self.kind == "taxi":          # costs no pick, so he is all profit
+            return talent_value(self.adp_rank) if _VALUE_CURVE and self.adp_rank else None
         if _VALUE_CURVE and self.adp_rank and self.final_round:
             return int(talent_value(self.adp_rank) - _VALUE_CURVE.get(int(self.final_round), 1))
         return self.rounds_surplus
@@ -290,6 +292,14 @@ def price_rookie(player_id: str, name: str, position: str, *, slot: int,
     return Price(player_id=player_id, name=name, position=position, kind="rookie",
                  year=0, base_round=rd, final_round=rd, adp_round=adp_round,
                  options=[rd])
+
+
+def price_taxi(player_id: str, name: str, position: str, *,
+               adp_round: Optional[int]) -> Price:
+    """Staying on taxi: no pick, no keeper slot, no clock. There is no round to
+    show, which is not the same as having no price."""
+    return Price(player_id=player_id, name=name, position=position, kind="taxi",
+                 year=0, base_round=None, final_round=None, adp_round=adp_round)
 
 
 def price_franchise(player_id: str, name: str, position: str, *, peak_round: int,

@@ -15,7 +15,7 @@ import itertools
 from collections import Counter
 from typing import Dict, List, Optional
 
-from . import adp_board, config, draftboard, engine, history, nextyear, picks, sleeper
+from . import adp_board, config, draftboard, engine, history, nextyear, picks, sleeper, taxi
 from .names import normalize_name
 
 
@@ -34,8 +34,14 @@ def _roster_players(league_id: str) -> Dict[str, List[str]]:
     return picks.rosters() or out
 
 
+def on_taxi(league_id: str) -> Dict[str, List[str]]:
+    """owner -> the players on his taxi squad, as Sleeper has them now."""
+    return {o: [p.player_id for p in b.pods] for o, b in taxi.build(league_id).items()}
+
+
 def price_for(pid: str, *, hist, pmap: dict, owner: str = None,
-              last_round: int = None, slot: Optional[int] = None) -> Optional[engine.Price]:
+              last_round: int = None, slot: Optional[int] = None,
+              stays_on_taxi: bool = False) -> Optional[engine.Price]:
     """One player, priced for whoever holds him, in the coming offseason.
 
     `slot` is which ROOKIE KEEPER slot he is being held in - 0 for the first,
@@ -54,7 +60,9 @@ def price_for(pid: str, *, hist, pmap: dict, owner: str = None,
     last_round = int(last_round or config.keeper_rounds())
 
     rank = _market_rank(str(pid), pmap)
-    if slot is not None and hist.is_rookie_keeper_eligible(str(pid)):
+    if stays_on_taxi:
+        p = engine.price_taxi(str(pid), name, pos, adp_round=adp)
+    elif slot is not None and hist.is_rookie_keeper_eligible(str(pid)):
         p = engine.price_rookie(str(pid), name, pos, slot=int(slot),
                                 last_round=last_round, adp_round=adp)
     else:
@@ -132,6 +140,9 @@ def slip(pids, owned: Optional[Counter], *, hist, pmap: dict) -> List["engine.Pr
 
     Chosen first and bumped second. Bumping the whole roster made players nobody
     is keeping claim rounds too, which pushed a rookie keeper from R16 to R9.
+
+    `pids` is the active roster. Anybody staying on taxi (taxi.staying) is not a
+    keeper and must be left out, or he takes a rookie slot and a pick for nothing.
     """
     slot_of = _rookie_slots(pids, hist, pmap, int(config.keeper_rules()["rookie"]))
     priced = [p for p in (price_for(pid, hist=hist, pmap=pmap, slot=slot_of.get(str(pid)))
@@ -189,10 +200,17 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
     owned = draftboard.owned_rounds(league_id, season + 1)
     kr = config.keeper_rules()
     slots = int(kr["rookie"])
+    squads = on_taxi(league_id)
     out: List[dict] = []
     collected = []          # (owner, price) - emitted once the value curve exists
     kept = []               # (adp_rank, final_round) for every projected keeper
     for owner, pids in rosters.items():
+        # Taxi carries over free, so those players leave the slip before the
+        # slots and the picks are handed out.
+        parked = set(taxi.staying(squads.get(owner), hist, season))
+        stay = [price_for(pid, hist=hist, pmap=pmap, owner=owner, stays_on_taxi=True)
+                for pid in pids if str(pid) in parked]
+        pids = [pid for pid in pids if str(pid) not in parked]
         slot_of = _rookie_slots(pids, hist, pmap, slots)
         priced = [p for p in (price_for(pid, hist=hist, pmap=pmap, owner=owner,
                                         slot=slot_of.get(str(pid)))
@@ -216,7 +234,9 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
             if p not in slip:
                 engine.allocate([p], owned.get(owner, Counter()))
         kept += [(p.adp_rank, p.final_round) for p in slip if p.adp_rank and p.final_round]
-        collected += [(owner, p) for p in priced]
+        # Off next year's board like a keeper, but holding no pick on it.
+        kept += [(p.adp_rank, None) for p in stay if p.adp_rank]
+        collected += [(owner, p) for p in priced + stay]
 
     # Keeper value needs to know how depleted the draft gets. There are no real
     # keepers yet in year one, so every team's PROJECTED slip stands in (picked
@@ -233,10 +253,11 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
     # Only the CURVE comes out of this pass: the prices shown stay pass one's
     # (the bump among the rounds-projected slip), so snapshot and restore them.
     snapshot = [(p, p.final_round, p.bumped) for _, p in collected]
-    kept = []
+    kept = [(p.adp_rank, None) for _, p in collected if p.kind == "taxi" and p.adp_rank]
     by_owner = {}
     for owner, p in collected:
-        by_owner.setdefault(owner, []).append(p)
+        if p.kind != "taxi":
+            by_owner.setdefault(owner, []).append(p)
     for owner, priced in by_owner.items():
         for p in priced:
             p.final_round, p.bumped = p.base_round, False

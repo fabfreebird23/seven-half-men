@@ -80,6 +80,30 @@ def build(league_id: str = None, season: int = None) -> Dict[str, Bay]:
     return bays
 
 
+def staying(pids, hist, season: int = None) -> List[str]:
+    """Which of a squad's players are still on taxi in the season AFTER `season`.
+
+    They carry over free: no keeper slot, no pick, not one of the five. Two
+    things end that. His clock runs out - `years` seasons from the one he was
+    drafted in - or he should not be there at all, because he came off waivers.
+    Either way he has to be kept like anybody else. A trade does not end it.
+
+    A player we cannot judge is left where Sleeper has him, as in compliance().
+    """
+    season = int(season or config.season())
+    rules = config.taxi_rules()
+    known = getattr(hist, "rookie_status_is_known", None)
+    out = []
+    for pid in (str(p) for p in pids or []):
+        judged = known is None or known(pid)
+        if judged and not hist.is_taxi_eligible(pid):
+            continue
+        drafted = int(hist.drafted_as_rookie.get(pid, season))
+        if season + 1 - drafted < int(rules["years"]):
+            out.append(pid)
+    return out[:int(rules["slots"])]
+
+
 def keeps_rookie_status(pod_year: int) -> bool:
     """Does promoting this player off taxi cost him the rookie-keeper tag?
 

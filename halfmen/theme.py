@@ -1097,7 +1097,7 @@ a.tp:hover, a.tp.on{ background:linear-gradient(var(--panel2),var(--panel2)) pad
 .kgrid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .kcard2{ display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--line);
   border-radius:12px; padding:12px 14px; }
-.kcard2.keep{ box-shadow:inset 3px 0 0 var(--teal); } .kcard2.next{ box-shadow:inset 3px 0 0 var(--amber); }
+.kcard2.keep, .kcard2.taxi{ box-shadow:inset 3px 0 0 var(--teal); } .kcard2.next{ box-shadow:inset 3px 0 0 var(--amber); }
 .kcard2.blocked{ opacity:.7; } .kcard2.cut{ opacity:.82; }
 .kcard2 .kh-img{ width:44px; height:44px; border-radius:50%; object-fit:cover; background:var(--panel2); flex:0 0 auto; }
 .kc-main{ flex:1; min-width:0; }
