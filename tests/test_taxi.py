@@ -20,7 +20,7 @@ class FakeHistory:
     def __init__(self, eligible=(), rookie_draft=()):
         self._e, self._rd = set(eligible), set(rookie_draft)
 
-    def is_rookie_keeper_eligible(self, pid):
+    def is_taxi_eligible(self, pid):
         return pid in self._e
 
     def has_rookie_draft_provenance(self, pid):
@@ -68,7 +68,7 @@ class BlindHistory:
     def rookie_status_is_known(self, pid):
         return pid not in self._unknown
 
-    def is_rookie_keeper_eligible(self, pid):
+    def is_taxi_eligible(self, pid):
         return False            # nothing looks eligible without metadata
 
 

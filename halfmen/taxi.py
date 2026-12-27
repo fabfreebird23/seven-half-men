@@ -148,7 +148,7 @@ def compliance(bays: Dict[str, Bay], hist) -> Dict[str, List[Pod]]:
     for owner, bay in bays.items():
         bad = [p for p in bay.pods
                if (known is None or known(str(p.player_id)))
-               and not hist.is_rookie_keeper_eligible(str(p.player_id))]
+               and not hist.is_taxi_eligible(str(p.player_id))]
         if bad:
             out[owner] = bad
     return out

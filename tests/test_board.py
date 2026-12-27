@@ -159,7 +159,7 @@ class _FakeHistory:
     def __init__(self, eligible_ids):
         self._ok = set(eligible_ids)
 
-    def is_rookie_keeper_eligible(self, pid):
+    def is_taxi_eligible(self, pid):
         return str(pid) in self._ok
 
     def has_rookie_draft_provenance(self, pid):

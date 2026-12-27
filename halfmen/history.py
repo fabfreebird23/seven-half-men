@@ -42,6 +42,9 @@ class History:
     # rookie that season. "Cannot say" is not "no": anything that ACCUSES a
     # manager has to check this before it speaks.
     rookie_status_unknown: Set[str] = field(default_factory=set)
+    # Rookies who have left the roster that drafted them: pid -> "trade", or
+    # "drop" once they have been back through the pool. See _mark_departures.
+    rookie_left: Dict[str, str] = field(default_factory=dict)
 
     # ---------------------------------------------------------------- queries
     def latest(self, pid: str) -> Optional[PlayerSeason]:
@@ -110,8 +113,23 @@ class History:
         stint is still holding him - so promoting a stashed player off taxi, in
         year one or year two, leaves the designation intact. He simply stops
         being free and starts costing a rookie keeper slot.
+
+        Leaving the roster is the factor. A drop or a trade ends it for
+        everybody, the manager who drafted him included: the rulebook asks for
+        him to have been held the ENTIRE time, so re-claiming your own cut does
+        not bring it back. He is a regular keeper from there, at the price he
+        already carried.
         """
-        if pid in self.ever_regular_keeper:
+        if pid in self.ever_regular_keeper or pid in self.rookie_left:
+            return False
+        return pid in self.drafted_as_rookie
+
+    def is_taxi_eligible(self, pid: str) -> bool:
+        """May he sit on a taxi squad? Any rookie who was drafted and never went
+        back through the pool. A TRADE does not disqualify him - taxi players
+        are tradeable and stay on taxi for the new team - which is the one way
+        this differs from the rookie-keeper designation."""
+        if pid in self.ever_regular_keeper or self.rookie_left.get(pid) == "drop":
             return False
         return pid in self.drafted_as_rookie
 
@@ -191,6 +209,42 @@ def _real_drafts(league_id: str) -> List[tuple]:
     return out or [(d, 0) for d in drafts]
 
 
+_WEEKS = range(1, 19)
+
+
+def _mark_departures(hist: History, league_id: str, drafted_at: Dict[str, int]) -> None:
+    """Record every rookie who left a roster this season, off Sleeper's log.
+
+    Without this a rookie kept the designation wherever he turned up: Josh
+    drafted Jeremiyah Love and cut him in week 15, Lucas claimed him, and the
+    board offered Lucas a rookie keeper slot for a waiver pickup.
+
+    A trade lists the player under `drops` too, so one field covers both ways
+    off a roster. `drafted_at` is when each player's draft started, and anything
+    before it is ignored: the abandoned 2026 rookie draft put Love and Jadarian
+    Price on rosters, and the commissioner took them off again a minute before
+    the real draft opened.
+    """
+    for wk in _WEEKS:
+        try:
+            txns = sleeper.get_transactions(league_id, wk) or []
+        except Exception:
+            continue
+        for t in txns:
+            if t.get("status") != "complete":
+                continue
+            for pid in (t.get("drops") or {}):
+                pid = str(pid)
+                if pid not in hist.drafted_as_rookie:
+                    continue
+                if int(t.get("created") or 0) < drafted_at.get(pid, 0):
+                    continue
+                if t.get("type") != "trade":
+                    hist.rookie_left[pid] = "drop"
+                else:
+                    hist.rookie_left.setdefault(pid, "trade")
+
+
 def build(league_id: str = None) -> History:
     league_id = league_id or config.league_id()
     hist = History()
@@ -220,6 +274,7 @@ def build(league_id: str = None) -> History:
         elif was_rookie is None:
             hist.rookie_status_unknown.add(pid)
 
+    drafted_at: Dict[str, int] = {}     # pid -> when his first draft here began
     for link in sorted(chain, key=lambda c: c["season"]):
         season = int(link["season"])
         hist.seasons.append(season)
@@ -251,6 +306,7 @@ def build(league_id: str = None) -> History:
                                   was_rookie=was_rookie,
                                   kept=pid in kept, rookie_kept=pid in rookie_kept)
                 hist.by_player[pid].append(ps)
+                drafted_at.setdefault(pid, int(d.get("start_time") or 0))
 
                 if was_rookie is None:
                     hist.rookie_status_unknown.add(pid)
@@ -260,6 +316,8 @@ def build(league_id: str = None) -> History:
                         hist.rookie_draft_round[pid] = ps.round
                 if ps.kept and not ps.rookie_kept:
                     hist.ever_regular_keeper.add(pid)
+
+        _mark_departures(hist, link["league_id"], drafted_at)
 
     return hist
 
