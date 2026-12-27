@@ -45,7 +45,9 @@ the most on a late find whose market ran away from him, and worth exactly
 nothing on a career first-rounder.
 
 **Rookie keepers** — any NFL rookie you **drafted**, in either draft. Not a
-waiver pickup. Costs your last picks (R14, then R13), no three-year clock, yours
+waiver pickup, and not once he has been dropped — `history.rookie_left` reads
+departures off Sleeper's transaction log, and re-claiming your own cut does not
+bring the status back. Costs your last picks (R14, then R13), no three-year clock, yours
 for his career. Trade him and the status dies: for his new owner he becomes a
 regular keeper with the clock back at year one, at his original veteran round —
 or at the R5 premium if he came through the rookie draft, so a swap can't be used
@@ -75,7 +77,9 @@ drafted in this league at any point keeps his draft round as the *anchor* and hi
 clock where it left off, and the normal ladder runs from there (so year one is
 still the cheaper of that round or his current ADP). Only a player never drafted
 here — undrafted in the veteran draft, then picked up — prices off your last
-available round, which is the one genuinely cheap route onto a roster.
+available round, which is the one genuinely cheap route onto a roster. A 2026
+rookie-draft pick carries the `R5` premium, not his rookie-draft round, and goes in
+a regular slot.
 
 This replaced a twelve-month lock-out, and the reason it can is that **cutting
 gains you nothing**: year one already offers the cheaper of the draft round and

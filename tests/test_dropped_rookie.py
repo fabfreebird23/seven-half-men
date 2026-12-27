@@ -140,3 +140,10 @@ def test_he_does_not_use_up_a_rookie_slot_on_the_board(league, monkeypatch):
     got = {r["player_id"]: r for r in valueboard.rows("x", 2026, hist=h)}
     assert (got["love"]["kind"], got["love"]["cost"]) == ("regular", 5)
     assert (got["price"]["kind"], got["price"]["cost"]) == ("rookie", 16)
+
+
+def test_the_rulebook_says_so():
+    text = str(rulebook.sections())
+    assert "Rookie-draft pick, dropped, then claimed off waivers" in text
+    assert "Taken in the 2026 rookie draft, then dropped" in text
+    assert "a drop ends it for everyone" in text

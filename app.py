@@ -532,7 +532,8 @@ RULES_LEDGER = [
     ("Rookie keepers", "Any NFL rookie you <b>drafted</b> — rookie draft or veteran draft, not a "
                        "waiver pickup. Costs your last picks, no clock, yours for his career. "
                        "Trade him and he becomes a regular keeper at his original draft round "
-                       "with the clock back at year one."),
+                       "with the clock back at year one. Drop him and whoever claims him "
+                       "gets a regular keeper too, at the price he already carried."),
     ("Owning the pick", "A keeper lands on a round you actually hold. If it is gone he bumps to "
                         "the next-earliest round you own. The price travels with the player on a "
                         "trade — an R7 keeper is an R7 again for an owner who has their R7."),
@@ -2998,7 +2999,8 @@ def _keeper_outlook_rows(owner: str) -> list:
             anchor = r.get("drafted_round")
             x["ladder"] = _ladder_steps(r)
             x["how"] = ("Year %d%s%s" % (y, " &middot; from the rookie draft" if r.get("from_rookie_draft") else "",
-                                        (" &middot; drafted R%d" % anchor) if anchor else " &middot; undrafted pickup"))
+                                        (" &middot; drafted R%d" % anchor) if anchor
+                                        else "" if r.get("from_rookie_draft") else " &middot; undrafted pickup"))
             if r.get("bumped"):
                 x["how"] += " &middot; bumped to a pick you own"
         rows.append(x)
@@ -3086,8 +3088,8 @@ def _render_slip_outlook(me: str, on_slip: set) -> None:
         notes.append(("!", f'{nxt_out["name"]} is the first one out',
                       f'{nxt_out["Value"]:+d} value. If a keeper above gets hurt or traded, he\'s the replacement.',
                       ""))
-    notes.append(("$", "A waiver add keeps at your last pick",
-                  "So a mid-season breakout is the cheapest keeper there is.", "good"))
+    notes.append(("$", "An undrafted waiver add keeps at your last pick",
+                  "So a mid-season breakout is the cheapest keeper there is. Anyone drafted here keeps the price he had.", "good"))
     st.markdown('<div class="weyebrow pad">What this changes now</div>' + "".join(
         f'<div class="todo {c}"><span class="ic">{ic}</span><div><b>{t}</b><span>{s_}</span></div></div>'
         for ic, t, s_, c in notes), unsafe_allow_html=True)

@@ -110,7 +110,10 @@ def sections() -> List[tuple]:
    "<b>Rookie-designated keepers are untouched.</b> Two slots, your last rounds, no clock, "
    "exactly as written today.",
    "<b>The R%d premium becomes a legacy price.</b> It survives only for the sixteen players "
-   "taken in the 2026 rookie draft, then retires itself." % _prem(),
+   "taken in the 2026 rookie draft, then retires itself. A drop does not change it: claim one of "
+   "the sixteen off waivers and he costs you R%d, whichever round of the rookie draft he went "
+   "in. A 1st-round <em>rookie</em> pick was never a 1st-round pick on this board."
+   % (_prem(), _prem()),
    "<b>Winning the Chase costs you lottery balls.</b> Weeks %s stop being a lap of honour: the "
    "money is real and so is the price." % "–".join(
        str(w) for w in (lg["chase_weeks"][0], lg["chase_weeks"][-1])),
@@ -174,6 +177,8 @@ def sections() -> List[tuple]:
    ["Rookie-draft pick, kept straight into a regular slot", "<b>R%d</b>" % _prem()],
    ["Rookie-draft pick, promoted off taxi into a regular slot", "<b>R%d</b>" % _prem()],
    ["Rookie keeper moved into a regular slot (one-way)", "<b>R%d</b>" % _prem()],
+   ["Rookie-draft pick, dropped, then claimed off waivers",
+    "<b>R%d</b> — a drop does not wipe a price. In a <b>regular</b> slot, not a rookie one" % _prem()],
    ["Rookie-draft pick who went back to the pool and was redrafted",
     "his real veteran round — the clock reset, he is an ordinary pick again"],
    ["Undrafted, picked up on waivers", "your last available round. No premium, no provenance."],
@@ -239,6 +244,9 @@ def sections() -> List[tuple]:
     "<b>Yes</b> — 16 rookie picks cannot cover a class, so this is not an accident of timing"],
    ["Won on waivers or FAAB in his rookie year",
     "<b>No</b> — a normal keeper on the three-year clock"],
+   ["Drafted, dropped, then claimed",
+    "<b>No</b> — a drop ends it for everyone, including whoever drafted him. He is a normal "
+    "keeper at the price he already carried"],
    ["Traded to you", "<b>No</b> — the status dies on a trade, for both of you"],
    ["Drafted by you, stashed on taxi, then promoted",
     "<b>Yes</b> — a taxi stint is still holding him, so the chain is unbroken"],
@@ -403,6 +411,9 @@ def sections() -> List[tuple]:
     "he keeps <b>his draft round as the anchor and his clock where it left off</b>, and the "
     "normal ladder runs from there \u2014 so in year one that is still the round he was drafted "
     "in, whatever the market has done to him since"],
+   ["Taken in the 2026 rookie draft, then dropped",
+    "<b>R%d</b>, flat in year one, in a regular slot. His rookie-draft round is off a different "
+    "board and is never his price" % _prem()],
    ["Never drafted here at all \u2014 undrafted in the veteran draft, then picked up",
     "<b>your last available round.</b> The only genuinely cheap route onto a roster."],
  ]),
