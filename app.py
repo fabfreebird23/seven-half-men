@@ -561,6 +561,17 @@ RULES_LEDGER = [
 # HOME
 # ---------------------------------------------------------------------------
 
+_HISTORY = []          # this file runs top to bottom per page load, so this lasts one
+
+
+def page_history():
+    """history.build once per page load. my_situation is asked about every
+    manager on some pages, and rebuilding the league's history each time shows."""
+    if not _HISTORY:
+        _HISTORY.append(history.build(LG))
+    return _HISTORY[0]
+
+
 def my_situation(view: str) -> dict:
     """Everything the Home card needs about one team, in whatever state the
     season is actually in.
@@ -624,7 +635,7 @@ def my_situation(view: str) -> dict:
     out["kept"] = len(submitted_keepers().get(str(view)) or [])
 
     try:
-        bay = taxi.build(LG, SEASON).get(str(view))
+        bay = taxi.build(LG, SEASON, page_history()).get(str(view))
     except Exception:
         bay = None
     if bay:
@@ -911,6 +922,11 @@ def render_transactions() -> None:
 
 
 
+def _taxi_last(pod) -> str:
+    return ("past his last year &mdash; keep or release him" if pod.over
+            else f"last year &mdash; keep or release him for {SEASON + 1}")
+
+
 def render_taxi_league(leaf=None) -> None:
     """Every taxi squad in the league, then yours.
 
@@ -980,18 +996,21 @@ def render_taxi_league(leaf=None) -> None:
     # will let someone stash a player they picked up off waivers.
     theme.bar("Legal squads", "Sleeper cannot enforce this rule for us")
     try:
-        bays = taxi.build(LG, SEASON)
-        flagged = taxi.compliance(bays, history.build(LG))
+        hist = page_history()
+        bays = taxi.build(LG, SEASON, hist)
+        flagged = taxi.compliance(bays, hist)
     except Exception:
         bays, flagged = {}, {}
     if flagged:
         st.markdown("".join(
             '<div class="banner" style="border-color:var(--bad);margin-bottom:8px">'
-            '<b>%s</b> is stashing %s, who is not an eligible rookie. Taxi is for rookies '
-            '<b>you drafted</b> this year, off either board &mdash; not waiver pickups and '
-            'not veterans. He has to come off.</div>' % (
-                esc(who(o)), ", ".join(esc(p.name) for p in pods))
-            for o, pods in flagged.items()), unsafe_allow_html=True)
+            '<b>%s</b> is stashing %s, %s He has to come off.</div>' % (
+                esc(who(o)), esc(p.name),
+                "who has used his %d years. Taxi lasts two seasons, counted from the one he was drafted in."
+                % int(config.taxi_rules()["years"]) if p.over else
+                "who is not an eligible rookie. Taxi is for rookies <b>you drafted</b>, off either board "
+                "&mdash; not waiver pickups and not veterans.")
+            for o, pods in flagged.items() for p in pods), unsafe_allow_html=True)
     else:
         st.markdown(
             '<div class="banner"><b>Every taxi squad is legal.</b> Sleeper polices taxi by a '
@@ -1016,7 +1035,7 @@ def render_taxi_league(leaf=None) -> None:
                 f'<div class="kt{" last" if last else ""}">{_ph_img(pod.player_id, "kh-img")}'
                 f'<i>slot {i + 1} &middot; year {pod.year} of {years}</i><b>{esc(pod.name)}</b>'
                 f'<span>{esc(pod.position)} &middot; '
-                + ("clock is up — promote or release" if last else "can't start · free of bench · no keeper slot")
+                + (_taxi_last(pod) if last else "can't start · free of bench · no keeper slot")
                 + '</span></div>')
         else:
             pods.append(f'<div class="kt empty"><i>slot {i + 1}</i><b>open</b>'
@@ -1037,7 +1056,7 @@ def render_taxi_league(leaf=None) -> None:
                     f'<i>slot {i + 1} &middot; year {pod.year} of {years}</i><b>{esc(pod.name)}</b>'
                     f'<div class="pips">{pips}</div>'
                     f'<span>{esc(pod.position)} &middot; '
-                    + ("clock is up &mdash; promote or release" if last else "one more year of runway")
+                    + (_taxi_last(pod) if last else f"can stay through {SEASON + years - pod.year}")
                     + '</span></div>')
             else:
                 faces.append(f'<div class="txc-p empty"><i>slot {i + 1}</i><b>Open</b>'

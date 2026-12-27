@@ -19,11 +19,16 @@ class Pod:
     name: str
     position: str
     drafted_season: int
-    year: int                    # 1 or 2 of the clock
+    year: int                    # 1 or 2 of the clock; past that he is over it
 
     @property
     def expiring(self) -> bool:
+        """His last year: keep him or release him before the next draft."""
         return self.year >= int(config.taxi_rules()["years"])
+
+    @property
+    def over(self) -> bool:
+        return self.year > int(config.taxi_rules()["years"])
 
 
 @dataclass
@@ -53,8 +58,20 @@ class Bay:
         return max(0, self.incoming_picks - room)
 
 
-def build(league_id: str = None, season: int = None) -> Dict[str, Bay]:
-    """Read the taxi squads off Sleeper's rosters."""
+def drafted_in(pid: str, hist, season: int) -> int:
+    """The season his taxi clock counts from: the one he was drafted in here,
+    whoever holds him now. `season` if we have no draft for him."""
+    return int(hist.drafted_as_rookie.get(str(pid), season)) if hist else int(season)
+
+
+def year_of(pid: str, hist, season: int) -> int:
+    """Which taxi year `season` is for him, counting from 1."""
+    return int(season) - drafted_in(pid, hist, season) + 1
+
+
+def build(league_id: str = None, season: int = None, hist=None) -> Dict[str, Bay]:
+    """Read the taxi squads off Sleeper's rosters. `hist` is what knows when each
+    player was drafted; without it everybody reads as year one."""
     league_id = league_id or config.league_id()
     season = int(season or config.season())
     players = {}
@@ -74,8 +91,8 @@ def build(league_id: str = None, season: int = None) -> Dict[str, Bay]:
             pods.append(Pod(player_id=str(pid),
                             name=meta.get("full_name") or str(pid),
                             position=meta.get("position") or "",
-                            drafted_season=season,
-                            year=1))
+                            drafted_season=drafted_in(pid, hist, season),
+                            year=year_of(pid, hist, season)))
         bays[owner] = Bay(owner_id=owner, pods=pods)
     return bays
 
@@ -98,8 +115,7 @@ def staying(pids, hist, season: int = None) -> List[str]:
         judged = known is None or known(pid)
         if judged and not hist.is_taxi_eligible(pid):
             continue
-        drafted = int(hist.drafted_as_rookie.get(pid, season))
-        if season + 1 - drafted < int(rules["years"]):
+        if year_of(pid, hist, season + 1) <= int(rules["years"]):
             out.append(pid)
     return out[:int(rules["slots"])]
 
@@ -158,6 +174,8 @@ def compliance(bays: Dict[str, Bay], hist) -> Dict[str, List[Pod]]:
     experience - `taxi_allow_vets: 0` blocks veterans and nothing else - so it
     will happily let someone stash a player they picked up off waivers.
 
+    Somebody past his last year is in here too: he was legal, and is not now.
+
     `hist` is a history.History; passed in rather than imported so this module
     stays free of the draft-history machinery.
 
@@ -170,8 +188,8 @@ def compliance(bays: Dict[str, Bay], hist) -> Dict[str, List[Pod]]:
     out: Dict[str, List[Pod]] = {}
     known = getattr(hist, "rookie_status_is_known", None)
     for owner, bay in bays.items():
-        bad = [p for p in bay.pods
-               if (known is None or known(str(p.player_id)))
+        bad = [p for p in bay.pods if p.over or
+               (known is None or known(str(p.player_id)))
                and not hist.is_taxi_eligible(str(p.player_id))]
         if bad:
             out[owner] = bad
