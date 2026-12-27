@@ -13,14 +13,14 @@ OWNERS = ["a", "b", "c", "d", "e", "f", "g", "h"]
 # ---------------------------------------------------------------- the board
 
 def test_columns_stay_with_the_same_team_all_the_way_down(monkeypatch):
-    monkeypatch.setattr(draftboard, "traded_away", lambda *a, **k: {})
+    monkeypatch.setattr(draftboard, "pick_owners", lambda *a, **k: {})
     board = draftboard.grid(OWNERS, season=2026, keepers={})
     for row in board:
         assert [c.owner_id for c in row] == OWNERS
 
 
 def test_snake_reverses_the_pick_numbers_not_the_columns(monkeypatch):
-    monkeypatch.setattr(draftboard, "traded_away", lambda *a, **k: {})
+    monkeypatch.setattr(draftboard, "pick_owners", lambda *a, **k: {})
     board = draftboard.grid(OWNERS, season=2026, keepers={})
     assert [c.pick_label for c in board[0]][:3] == ["1.01", "1.02", "1.03"]
     assert [c.pick_label for c in board[1]][:3] == ["2.08", "2.07", "2.06"]
@@ -31,14 +31,14 @@ def test_the_board_fills_the_active_roster_exactly(monkeypatch):
     veteran draft and taxi does not count against the 14 active spots. The board
     starts empty and fills it exactly - no dangling spot, nobody one over."""
     from halfmen import config
-    monkeypatch.setattr(draftboard, "traded_away", lambda *a, **k: {})
+    monkeypatch.setattr(draftboard, "pick_owners", lambda *a, **k: {})
     rounds = len(draftboard.grid(OWNERS, season=2026, keepers={}))
     assert rounds == config.active_roster_size() == 14
     assert rounds == config.veteran_rounds(2026)
 
 
 def test_keepers_land_on_the_board(monkeypatch):
-    monkeypatch.setattr(draftboard, "traded_away", lambda *a, **k: {})
+    monkeypatch.setattr(draftboard, "pick_owners", lambda *a, **k: {(5, "a"): "a"})
     keepers = {"a": [{"round": 5, "name": "Quinshon Judkins", "kind": "franchise"}]}
     board = draftboard.grid(OWNERS, season=2026, keepers=keepers)
     cell = board[4][0]
@@ -46,7 +46,7 @@ def test_keepers_land_on_the_board(monkeypatch):
 
 
 def test_traded_rounds_show_as_traded(monkeypatch):
-    monkeypatch.setattr(draftboard, "traded_away", lambda *a, **k: {"b": [7]})
+    monkeypatch.setattr(draftboard, "pick_owners", lambda *a, **k: {(7, "b"): "c"})
     board = draftboard.grid(OWNERS, season=2026, keepers={})
     assert board[6][1].kind == "traded"
     assert board[6][0].kind == "open"

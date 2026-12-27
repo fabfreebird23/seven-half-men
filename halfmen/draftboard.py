@@ -17,20 +17,20 @@ from . import config, sleeper
 class Cell:
     round: int
     slot: int                 # 1-based column
-    owner_id: str
+    owner_id: str             # whose column it is: the team the pick came from
     pick_label: str
     kind: str = "open"        # open | traded | keeper | rookie | franchise
     player: str = ""
     note: str = ""
+    held_by: str = ""         # who has the pick now
 
 
-def owned_rounds(league_id: str = None, season: int = None) -> Dict[str, Counter]:
-    """owner_id -> Counter of rounds they hold in `season`'s veteran draft.
+def pick_owners(league_id: str = None, season: int = None) -> Dict[tuple, str]:
+    """(round, original owner) -> who holds that pick in `season`'s draft.
 
-    Starts from one pick per round per team, then applies Sleeper's traded-pick
-    list: the original owner loses it and the current owner gains it. Sleeper
-    keeps ONE entry per pick however often it moves, so the team to debit is
-    `roster_id`, whose pick it was. `previous_owner_id` is only the last seller,
+    Starts from everybody holding their own, then applies Sleeper's traded-pick
+    list. Sleeper keeps ONE entry per pick however often it moves, so the team
+    it came from is `roster_id`. `previous_owner_id` is only the last seller,
     who on a pick that has moved twice never had one of his own to lose.
     """
     league_id = league_id or config.league_id()
@@ -39,31 +39,24 @@ def owned_rounds(league_id: str = None, season: int = None) -> Dict[str, Counter
 
     roster_owner = {int(r["roster_id"]): str(r.get("owner_id") or "")
                     for r in sleeper.get_rosters(league_id)}
-    owned: Dict[str, Counter] = {o: Counter({r: 1 for r in range(1, rounds + 1)})
-                                 for o in roster_owner.values() if o}
-
+    out = {(rnd, o): o for o in roster_owner.values() if o for rnd in range(1, rounds + 1)}
     for tp in sleeper.get_traded_picks(league_id) or []:
         if int(tp.get("season") or 0) != season:
             continue
-        rnd = int(tp.get("round") or 0)
-        if not (1 <= rnd <= rounds):
-            continue
-        loser = roster_owner.get(int(tp.get("roster_id") or 0))
-        winner = roster_owner.get(int(tp.get("owner_id") or 0))
-        if loser in owned and owned[loser][rnd] > 0:
-            owned[loser][rnd] -= 1
-        if winner in owned:
-            owned[winner][rnd] += 1
-    return owned
-
-
-def traded_away(league_id: str = None, season: int = None) -> Dict[str, List[int]]:
-    """owner_id -> rounds where they hold nothing."""
-    out = {}
-    for owner, counter in owned_rounds(league_id, season).items():
-        rounds = config.veteran_rounds(season)
-        out[owner] = [r for r in range(1, rounds + 1) if counter.get(r, 0) <= 0]
+        key = (int(tp.get("round") or 0), roster_owner.get(int(tp.get("roster_id") or 0)))
+        if key in out:
+            out[key] = roster_owner.get(int(tp.get("owner_id") or 0)) or ""
     return out
+
+
+def owned_rounds(league_id: str = None, season: int = None) -> Dict[str, Counter]:
+    """owner_id -> Counter of rounds they hold in `season`'s draft."""
+    held = pick_owners(league_id, season)
+    owned: Dict[str, Counter] = {original: Counter() for _, original in held}
+    for (rnd, _), now in held.items():
+        if now in owned:
+            owned[now][rnd] += 1
+    return owned
 
 
 def order_from_selection(selection_order: Sequence[str],
@@ -92,27 +85,32 @@ def grid(order: Sequence[str], *, season: int = None,
          keepers: Dict[str, List[dict]] = None,
          league_id: str = None) -> List[List[Cell]]:
     """rounds x teams. Columns stay with the same team all the way down; the
-    snake only changes the pick NUMBER, not who owns the column."""
+    snake only changes the pick NUMBER, not who owns the column.
+
+    A column is where a pick CAME FROM, so a traded pick is spent in somebody
+    else's. Each keeper uses up one pick: his manager's own first, then the ones
+    he traded for, which is where a second keeper in the same round goes.
+    """
     season = int(season or config.season())
     rounds = config.veteran_rounds(season)
-    keepers = keepers or {}
-    gone = traded_away(league_id, season)
+    held = pick_owners(league_id, season)
 
     board: List[List[Cell]] = []
     for rnd in range(1, rounds + 1):
         row: List[Cell] = []
         for i, owner in enumerate(order):
             pick = i + 1 if rnd % 2 else len(order) - i
-            cell = Cell(round=rnd, slot=i + 1, owner_id=owner,
-                        pick_label="%d.%02d" % (rnd, pick))
-            k = next((x for x in keepers.get(owner, []) if int(x.get("round") or 0) == rnd), None)
-            if k:
+            now = held.get((rnd, owner), owner)
+            row.append(Cell(round=rnd, slot=i + 1, owner_id=owner, held_by=now,
+                            pick_label="%d.%02d" % (rnd, pick),
+                            kind="open" if now == owner else "traded"))
+        for owner in order:
+            due = [k for k in (keepers or {}).get(owner, []) if int(k.get("round") or 0) == rnd]
+            free = sorted((c for c in row if c.held_by == owner), key=lambda c: c.owner_id != owner)
+            for k, cell in zip(due, free):
                 cell.kind = k.get("kind") or "keeper"
                 cell.player = k.get("name") or ""
                 cell.note = k.get("note") or ""
-            elif rnd in gone.get(owner, []):
-                cell.kind = "traded"
-            row.append(cell)
         board.append(row)
     return board
 

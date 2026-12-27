@@ -5228,18 +5228,11 @@ def render_draft(leaf=None):
         for c in draftboard.capital(order, keep_by, cap_year, LG):
             oid = c["owner_id"]
             held = owned_by.get(oid, Counter())
-            eaten_rounds = {int(k.get("round")) for k in (keep_by.get(oid) or [])
-                            if k.get("round")}
-            states = []
-            for r in range(1, rounds_n + 1):
-                n = held.get(r, 0)
-                states.append("traded" if n <= 0 else
-                              "eaten" if r in eaten_rounds else
-                              "extra" if n > 1 else "live")
+            eaten = Counter(int(k["round"]) for k in (keep_by.get(oid) or []) if k.get("round"))
             cap_rows.append([
                 '<div style="font-weight:650">%s</div><div class="tiny">%s</div>' % (
                     esc(who(oid)), esc(team_of(oid))),
-                theme.capital_strip(states),
+                theme.capital_strip(theme.capital_states(held, eaten, rounds_n)),
                 '<span class="mono" style="font-weight:700">%d</span>' % c["live"],
                 '<span class="mono">%d</span>' % c["rookie_picks"],
             ])

@@ -605,6 +605,9 @@ table.board td.rd{ background:var(--card2); font-family:var(--f-data); font-size
 .capstrip i.eaten{ background:var(--acc); }
 .capstrip i.traded{ background:transparent; box-shadow:inset 0 0 0 1px var(--warn); }
 .capstrip i.extra{ background:var(--acc2); }
+.capstrip i.stack{ display:flex; flex-direction:column; gap:2px; overflow:hidden; }
+.capstrip i.stack b{ flex:1; }
+.capstrip i.stack b.eaten{ background:var(--acc); } .capstrip i.stack b.extra{ background:var(--acc2); }
 
 /* ---- taxi pods ------------------------------------------------------ */
 .bay{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
@@ -2267,10 +2270,27 @@ def capital_strip(states: list) -> str:
     missing rounds 1 and 2 is in a completely different position from one
     missing 13 and 14, and the table of numbers could not say so.
     """
-    cls = {"live": "live", "eaten": "eaten", "traded": "traded", "extra": "extra"}
+    def block(rnd: int, st) -> str:
+        # A list is one state per pick, for a round he holds more than once.
+        if isinstance(st, str):
+            return '<i class="%s" title="R%d &#183; %s"></i>' % (st, rnd, st)
+        return '<i class="stack" title="R%d &#183; %s">%s</i>' % (
+            rnd, " + ".join(st), "".join('<b class="%s"></b>' % x for x in st))
     return '<div class="capstrip">%s</div>' % "".join(
-        '<i class="%s" title="R%d &#183; %s"></i>' % (cls.get(st, "live"), i + 1, st)
-        for i, st in enumerate(states))
+        block(i + 1, st) for i, st in enumerate(states))
+
+
+def capital_states(held, eaten, rounds: int) -> list:
+    """What capital_strip draws for one team. `held` and `eaten` count picks and
+    keepers per round; two picks with one keeper on them is one of each."""
+    out = []
+    for r in range(1, rounds + 1):
+        n, k = held.get(r, 0), eaten.get(r, 0)
+        out.append("traded" if n <= 0 else
+                   "extra" if n > 1 and not k else
+                   (["eaten"] * min(k, n) + ["extra"] * (n - k)) if n > 1 else
+                   "eaten" if k else "live")
+    return out
 
 
 def taxi_pod(name: str, position: str, source: str, year: int, years: int,
