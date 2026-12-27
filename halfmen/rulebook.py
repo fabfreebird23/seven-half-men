@@ -44,7 +44,7 @@ def sections() -> List[tuple]:
     vet = int(config.drafts()["veteran_rounds"])
     vet1 = config.veteran_rounds()
     rook = config.rookie_rounds()
-    last = vet
+    last = config.keeper_rounds()      # of the draft keepers are paid for in
     total = int(kr["total"])
 
     return [
@@ -134,7 +134,7 @@ def sections() -> List[tuple]:
    ["4th year", "gone, unless you franchise him"],
  ]),
  ("note", "<b>Cheaper always means the later round.</b> Round 1 is the most expensive pick on the "
-          "board and round %d the least. A 12th-rounder is cheap; a 2nd-rounder is not." % vet),
+          "board and round %d the least. A 12th-rounder is cheap; a 2nd-rounder is not." % last),
  ("p", "ADP is average draft position — where the fantasy world says he would go in a normal "
        "draft. It is the market price, and the dashboard pulls a daily consensus of it."),
  ("note", "<b>ADP is relief from the ladder, never a discount below what he cost you.</b> You "
@@ -229,7 +229,9 @@ def sections() -> List[tuple]:
 ("rookies", "Rookie keepers", "Two of your five slots are reserved for rookies you drafted "
                               "yourself. They are the best assets in the league.", [
  ("list", [
-   "They cost your <b>last picks</b> — R%d, then R%d. Effectively free." % (last, last - 1),
+   "They cost your <b>last picks</b> — R%d, then R%d in %d. Effectively free. "
+   "\"Last\" means the last rounds of the draft you are keeping him into, however long that is."
+   % (last, last - 1, int(lg["season"]) + 1),
    "<b>No three-year clock.</b> You keep them for their whole career.",
    "You must have <b>drafted</b> him in his actual NFL rookie season and held him the entire "
    "time. Trade him and the status is gone forever.",

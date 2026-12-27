@@ -47,7 +47,7 @@ nothing on a career first-rounder.
 **Rookie keepers** — any NFL rookie you **drafted**, in either draft. Not a
 waiver pickup, and not once he has been dropped — `history.rookie_left` reads
 departures off Sleeper's transaction log, and re-claiming your own cut does not
-bring the status back. Costs your last picks (R14, then R13), no three-year clock, yours
+bring the status back. Costs your last picks (R16, then R15, in the 16-round draft from 2027), no three-year clock, yours
 for his career. Trade him and the status dies: for his new owner he becomes a
 regular keeper with the clock back at year one, at his original veteran round —
 or at the R5 premium if he came through the rookie draft, so a swap can't be used
@@ -250,7 +250,7 @@ assumption.
 
 No keeper ever strikes a pick off that board, because a keeper costs a *veteran*
 round — which is why it is its own `draftboard.rookie_grid` rather than a flag on
-`grid()`. The page leads with what a pick there is actually worth to hold: R13/R12
+`grid()`. The page leads with what a pick there is actually worth to hold: R16/R15
 in a rookie keeper slot, R5 in a regular one, free on taxi, or nothing if you let
 him go back to the pool. Only two of the sixteen can end up in rookie slots on any
 one team, which is what makes the back half of the board a different decision from

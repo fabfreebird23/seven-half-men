@@ -169,7 +169,7 @@ rules:
     price_travels_on_trade: true
 
   rookie_keepers:
-    cost: last_rounds         # your last pick, then the one before it (R14, R13)
+    cost: last_rounds         # your last pick, then the one before it (R16, R15 from 2027)
     eligible_sources: [rookie_draft, veteran_draft]   # any NFL rookie you DRAFTED
     exclude_sources: [waiver, free_agent, trade]
     clock: none               # no 3-year wall

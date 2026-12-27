@@ -157,3 +157,8 @@ def test_the_market_round_reaches_the_sixteenth(monkeypatch):
 def test_a_rookie_in_a_slot_still_says_where_he_came_from(league):
     got = league(["r1", "wire"])
     assert got["r1"]["rookie_draft"] and not got["wire"]["rookie_draft"]
+
+
+def test_the_rulebook_prices_rookie_slots_off_next_seasons_draft():
+    last = config.keeper_rounds()
+    assert "R%d, then R%d in 2027" % (last, last - 1) in str(rulebook.sections())
