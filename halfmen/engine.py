@@ -21,7 +21,8 @@ The whole ruleset in one place:
 
   owning the pick    a keeper has to land on a pick you actually hold. If his
                      round is gone he bumps to the next-EARLIEST round you own,
-                     and two keepers can never share a round. The price itself
+                     and each keeper uses up one pick: two can cost the same
+                     round only if you own two picks in it. The price itself
                      travels with the player on a trade - the bump is recomputed
                      for whoever owns him at submission time.
 

@@ -55,7 +55,8 @@ to reprice him.
 
 **Owning the pick** — a keeper has to land on a round you actually hold. If it is
 gone he **bumps up** to the next-earliest round you own, which costs you a more
-valuable pick. Two keepers can never share a round, and allocation runs
+valuable pick. Each keeper uses up one pick, so two can cost the same round only if
+you own two picks in it; otherwise the second bumps up the same way. Allocation runs
 most-expensive-first so a stud never gets pushed off his own round by a
 late-round flier. The price itself travels with the player on a trade: an R7
 keeper is an R7 again for an owner who still has their R7.

@@ -198,7 +198,7 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
                                         slot=slot_of.get(str(pid)))
                               for pid in pids) if p]
 
-        # Bumping is competitive - two keepers cannot share a round - but it is
+        # Bumping is competitive - each keeper uses up one pick - but it is
         # competition among the players a manager would actually KEEP, not among
         # all sixteen on his roster. Allocating the whole roster meant sixteen
         # players claiming rounds off a fourteen-round board: the first rookie

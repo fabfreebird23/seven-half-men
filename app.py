@@ -537,7 +537,8 @@ RULES_LEDGER = [
                        "with the clock back at year one. Drop him and whoever claims him "
                        "gets a regular keeper too, at the price he already carried."),
     ("Owning the pick", "A keeper lands on a round you actually hold. If it is gone he bumps to "
-                        "the next-earliest round you own. The price travels with the player on a "
+                        "the next-earliest round you own. Each keeper uses one pick, so two can cost the "
+                        "same round only if you own two picks in it. The price travels with the player on a "
                         "trade — an R7 keeper is an R7 again for an owner who has their R7."),
     ("Taxi", "Two slots, two-year clocks, any rookie you drafted. Declared before the first "
              "kickoff and locked after it. Never startable. Promotion is permanent."),

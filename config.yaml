@@ -165,7 +165,9 @@ rules:
     adp_never_beats_draft_round: true
     position_caps: {}         # none in this league
     enforce_owned_picks: true
-    owned_pick_mode: bump     # move to the next-EARLIEST round you still own
+    owned_pick_mode: bump     # move to the next-EARLIEST round you still own.
+                              # Each keeper uses one pick: two may cost the same
+                              # round only if you own two picks in it.
     price_travels_on_trade: true
 
   rookie_keepers:

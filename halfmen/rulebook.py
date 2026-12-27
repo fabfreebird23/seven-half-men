@@ -215,7 +215,9 @@ def sections() -> List[tuple]:
    ("What he costs", "R6", "the next-earliest round you still hold"),
  ]),
  ("list", [
-   "Two keepers can never share a round. If both land on R9 the second one bumps to R8.",
+   "Each keeper uses up one pick. Two can cost the same round <b>only if you own two picks in "
+   "it</b>: hold two 9ths and both stay at R9. With one 9th, the second bumps up to the "
+   "next-earliest round you still own.",
    "Allocation runs most-expensive-first, so a stud is never pushed off his own round by a "
    "late-round flier — the cheap keeper is the one that moves.",
    "If you have traded so much that there is nothing left to land on, he is not keepable.",

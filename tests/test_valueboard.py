@@ -100,7 +100,7 @@ def test_the_board_sorts_by_surplus(monkeypatch):
 
 
 def test_prices_account_for_the_bump(monkeypatch):
-    """Two keepers cannot share a round, so a price is only true in the context
+    """Each keeper uses up one pick, so a price is only true in the context
     of the rest of that manager's slip."""
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": ["1", "3"]})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
