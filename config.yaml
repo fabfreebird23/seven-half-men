@@ -246,9 +246,12 @@ rules:
     # rookie keeper slots. Off an active roster, the status ends. Decided
     # 2026-12-27.
     tradeable: true
-    # Sleeper keeps no record of taxi moves. A traded player who is on taxi now
-    # is taken as proof; one his new team has promoted is not, and reads as a
-    # regular keeper until his Sleeper player id is listed here.
+    # Sleeper keeps no record of taxi moves, so where he was is decided by, in
+    # order: this list of Sleeper player ids, which always means "on taxi"; the
+    # last daily look before the trade (data/taxi_squads.jsonl); and, when no
+    # look covers it, whether he is on taxi now. The job looks once a day, so a
+    # move on the day of the trade can be missed: list him here if he was on
+    # taxi, or add a line to that file if he was not.
     traded_on_taxi: []
 
   faab:

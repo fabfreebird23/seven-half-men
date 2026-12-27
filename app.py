@@ -1010,7 +1010,7 @@ def render_taxi_league(leaf=None) -> None:
                 "who has used his %d years. Taxi lasts two seasons, counted from the one he was drafted in."
                 % int(config.taxi_rules()["years"]) if p.over else
                 "who is not an eligible rookie. Taxi is for rookies <b>you drafted</b>, off either board "
-                "&mdash; not waiver pickups and not veterans.")
+                "&mdash; not waiver pickups, not veterans, and not players traded off an active roster.")
             for o, pods in flagged.items() for p in pods), unsafe_allow_html=True)
     else:
         st.markdown(

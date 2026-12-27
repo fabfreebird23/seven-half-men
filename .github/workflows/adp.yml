@@ -21,18 +21,28 @@ jobs:
       - name: Install deps
         run: pip install -r requirements.txt
 
+      # First, and on its own: neither job's bad day may cost the other its run.
+      - name: Record taxi squads
+        continue-on-error: true
+        run: python scripts/snapshot_taxi.py
+
       - name: Refresh ADP
+        id: adp
         run: python scripts/refresh_adp.py
 
-      - name: Commit updated ADP
+      - name: Commit what was refreshed
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "halfmen-bot"
           git config user.email "actions@github.com"
-          git add data/adp_*.csv data/adp_*_meta.json data/adp_history_*.json
+          if [ "${{ steps.adp.outcome }}" = "success" ]; then
+            git add data/adp_*.csv data/adp_*_meta.json data/adp_history_*.json
+          fi
+          if [ -f data/taxi_squads.jsonl ]; then git add data/taxi_squads.jsonl; fi
           if git diff --cached --quiet; then
-            echo "No ADP changes."
+            echo "Nothing changed."
           else
-            git commit -m "chore: daily ADP refresh [skip ci]"
-            git pull --rebase
+            git commit -m "chore: daily ADP and taxi refresh [skip ci]"
+            git pull --rebase --autostash
             git push
           fi

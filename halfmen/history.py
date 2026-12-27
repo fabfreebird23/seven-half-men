@@ -15,7 +15,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
 
-from . import config, picks as local_picks, sleeper, storage
+from . import config, picks as local_picks, sleeper, storage, taxilog
 from .engine import rookie_draft_premium
 
 
@@ -48,6 +48,11 @@ class History:
     # Traded while on a taxi squad, which is the one trade that does not end the
     # designation. See _mark_taxi_trades for what counts as proof.
     traded_on_taxi: Set[str] = field(default_factory=set)
+    # A daily look says he was on an active roster when he was traded.
+    traded_off_active: Set[str] = field(default_factory=set)
+    # pid -> each trade he was in: (when it went through in epoch ms, league
+    # id, the roster he left).
+    trades: Dict[str, List[tuple]] = field(default_factory=lambda: defaultdict(list))
 
     # ---------------------------------------------------------------- queries
     def latest(self, pid: str) -> Optional[PlayerSeason]:
@@ -135,8 +140,10 @@ class History:
         """May he sit on a taxi squad? Any rookie who was drafted and never went
         back through the pool. A TRADE does not disqualify him - taxi players
         are tradeable and stay on taxi for the new team - which is the one way
-        this differs from the rookie-keeper designation."""
-        if pid in self.ever_regular_keeper or self.rookie_left.get(pid) == "drop":
+        this differs from the rookie-keeper designation. The trade has to have
+        been off a taxi squad: if we know he was active, promotion was permanent."""
+        if (pid in self.ever_regular_keeper or pid in self.traded_off_active
+                or self.rookie_left.get(pid) == "drop"):
             return False
         return pid in self.drafted_as_rookie
 
@@ -252,29 +259,62 @@ def _mark_departures(hist: History, league_id: str, drafted_at: Dict[str, int]) 
                     hist.rookie_left[pid] = "drop"
                 else:
                     hist.rookie_left.setdefault(pid, "trade")
+                    # `created` is when it was offered, days before he moves.
+                    hist.trades[pid].append((int(t.get("status_updated") or t.get("created") or 0),
+                                             str(league_id), str(t["drops"][pid])))
 
 
-def _mark_taxi_trades(hist: History, league_id: str) -> None:
+def _mark_taxi_trades(hist: History, league_id: str, drafted_at: Dict[str, int]) -> None:
     """Which traded rookies were on a taxi squad when they were traded.
 
     Sleeper does not say: its transaction log has no taxi moves, and its weekly
-    rosters list taxi players without marking them. Being on taxi NOW does prove
-    it, because nobody is added mid-season and promotion is permanent. So does a
-    rookie slot in a season since the trade, which build() has already marked.
+    rosters list taxi players without marking them. So, first answer wins:
 
-    Neither covers a player promoted by his new team before his first slip. He
-    reads as a regular keeper until `rules.taxi.traded_on_taxi` in config names
-    him, which errs against the exception rather than handing it out unproven.
+    1. `rules.taxi.traded_on_taxi` in config names him.
+    2. The daily looks (taxilog): the last one before each trade. One trade off
+       an active roster ends it, whatever came after.
+    3. No look covers his last trade: being on taxi NOW is taken as proof,
+       because nobody is added mid-season and promotion is permanent. So is a
+       rookie slot in a season since the trade, which build() has already marked.
+
+    With none of the three he reads as a regular keeper, which errs against the
+    exception rather than handing it out unproven.
     """
     traded = {p for p, how in hist.rookie_left.items() if how == "trade"}
     if not traded:
         return
-    hist.traded_on_taxi |= traded & {str(p) for p in config.taxi_rules().get("traded_on_taxi") or []}
+    named = traded & {str(p) for p in config.taxi_rules().get("traded_on_taxi") or []}
+    hist.traded_on_taxi |= named
+
+    looks = taxilog.load()
+    owners: Dict[tuple, str] = {}
+    if looks:
+        for lid in {t[1] for p in traded for t in hist.trades[p]}:
+            try:
+                owners.update({(lid, str(r.get("roster_id"))): str(r.get("owner_id"))
+                               for r in sleeper.get_rosters(lid) or []})
+            except Exception:
+                pass
+    unseen = set()
+    for pid in traded - named:
+        since, seen = drafted_at.get(pid, 0), []
+        for at, lid, roster in sorted(hist.trades[pid]):
+            seen.append(taxilog.was_on_taxi(looks, pid, league=lid, owner=owners.get((lid, roster)),
+                                            since=since, traded=at))
+            since = at
+        if False in seen:
+            hist.traded_off_active.add(pid)
+            hist.traded_on_taxi.discard(pid)
+        elif seen and seen[-1]:
+            hist.traded_on_taxi.add(pid)
+        else:
+            unseen.add(pid)
+
     try:
         rosters = sleeper.get_rosters(league_id) or []
     except Exception:
         return
-    hist.traded_on_taxi |= traded & {str(p) for r in rosters for p in (r.get("taxi") or [])}
+    hist.traded_on_taxi |= unseen & {str(p) for r in rosters for p in (r.get("taxi") or [])}
 
 
 def build(league_id: str = None) -> History:
@@ -354,7 +394,7 @@ def build(league_id: str = None) -> History:
 
         _mark_departures(hist, link["league_id"], drafted_at)
 
-    _mark_taxi_trades(hist, league_id)
+    _mark_taxi_trades(hist, league_id, drafted_at)
     return hist
 
 

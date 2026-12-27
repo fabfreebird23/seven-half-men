@@ -71,8 +71,9 @@ keeper rather than a gamble, and means a team can carry four cheap young players
 at once (two on taxi, two kept) with every regular slot still free.
 A player who is on taxi when he is traded keeps his rookie status and his years, on
 the new team's taxi or brought up; a trade off the active roster ends it (decided
-2026-12-27). Sleeper does not log taxi moves, so once he has been promoted
-`taxi.traded_on_taxi` has to name him.
+2026-12-27). Sleeper does not log taxi moves, so the daily job writes every taxi
+squad to `data/taxi_squads.jsonl` and the last look before the trade decides.
+`taxi.traded_on_taxi` in config overrules it; with neither, being on taxi now counts.
 `taxi.promotion_keeps_rookie_status` in config flips to `second_year_only` if the
 league ever wants an early promotion to forfeit it.
 
@@ -345,6 +346,7 @@ halfmen/
   lottery.py           the drum and its guardrails
   pot.py               FAAB burn-down and settlement
   taxi.py              the bay and the squeeze
+  taxilog.py           the daily look at every taxi squad
   draftboard.py        pick ownership, the grid, draft capital
   history.py           draft history and the keeper ledger, season by season
   storage.py           submitted slips (JSON per season, atomic writes)
@@ -355,6 +357,7 @@ halfmen/
   adp/, names.py       ADP scrapers, carried over from the kreeper tool
 tests/                 218 tests
 scripts/refresh_adp.py daily consensus refresh
+scripts/snapshot_taxi.py daily taxi squads, same job
 ```
 
 ## Navigation
