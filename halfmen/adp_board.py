@@ -87,16 +87,17 @@ def lookup(name: str, season: int = None) -> Optional[dict]:
     return _table(season).get(normalize_name(name))
 
 
-def adp_round(name: str, season: int = None) -> Optional[int]:
+def adp_round(name: str, season: int = None, rounds: int = None) -> Optional[int]:
     row = lookup(name, season)
-    return rank_to_round(row["rank"]) if row else None
+    return rank_to_round(row["rank"], rounds=rounds) if row else None
 
 
-def adp_round_for_player(player: dict, season: int = None) -> Optional[int]:
+def adp_round_for_player(player: dict, season: int = None,
+                         rounds: int = None) -> Optional[int]:
     """`player` is a Sleeper player record."""
     full = player.get("full_name") or "%s %s" % (
         player.get("first_name", ""), player.get("last_name", ""))
-    return adp_round(full.strip(), season)
+    return adp_round(full.strip(), season, rounds)
 
 
 def freshness(season: int = None) -> Optional[str]:
@@ -120,9 +121,9 @@ def table(season: int = None) -> Dict[str, dict]:
     return dict(_table(season or config.season()))
 
 
-def by_round(season: int = None) -> Dict[int, list]:
+def by_round(season: int = None, rounds: int = None) -> Dict[int, list]:
     """round -> the players the market has going in it, best first."""
     out: Dict[int, list] = {}
     for v in sorted(table(season).values(), key=lambda v: v["rank"]):
-        out.setdefault(rank_to_round(v["rank"]), []).append(v)
+        out.setdefault(rank_to_round(v["rank"], rounds=rounds), []).append(v)
     return out

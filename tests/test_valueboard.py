@@ -84,7 +84,7 @@ def test_the_board_sorts_by_surplus(monkeypatch):
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.draftboard, "owned_rounds",
                         lambda *a, **k: {"o": Counter({r: 1 for r in range(1, 14)})})
-    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None: 2)
+    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None, **k: 2)
     got = valueboard.rows("x", 2026, hist=FakeHistory(rookie_keepers={"2"},
                                                       anchors={"1": 9, "3": 4}))
     surpluses = [r["surplus"] for r in got]
@@ -106,7 +106,7 @@ def test_prices_account_for_the_bump(monkeypatch):
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.draftboard, "owned_rounds",
                         lambda *a, **k: {"o": Counter({r: 1 for r in range(1, 14)})})
-    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None: 2)
+    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None, **k: 2)
     got = valueboard.rows("x", 2026, hist=FakeHistory(anchors={"1": 9, "3": 9}))
     assert sorted(r["cost"] for r in got) == [8, 9]
     assert any(r["bumped"] for r in got)
@@ -120,7 +120,7 @@ def test_the_tag_is_worth_most_on_a_late_find(monkeypatch):
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": ["1", "3"]})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player",
-                        lambda m, s=None: 1)
+                        lambda m, s=None, **k: 1)
     hist = FakeHistory(years={"1": 3, "3": 3}, peaks={"1": 5, "3": 1})
     got = valueboard.franchise_candidates("o", "x", hist=hist)
     assert got[0]["name"] == "Jahmyr Gibbs", "peak R5 against an R1 market wins"
@@ -131,7 +131,7 @@ def test_the_tag_is_worth_most_on_a_late_find(monkeypatch):
 def test_players_short_of_the_wall_rank_below_those_at_it(monkeypatch):
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {"o": ["1", "3"]})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
-    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None: 1)
+    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None, **k: 1)
     hist = FakeHistory(years={"1": 0, "3": 3}, peaks={"1": 9, "3": 4})
     got = valueboard.franchise_candidates("o", "x", hist=hist)
     assert got[0]["at_the_wall"] and not got[1]["at_the_wall"]
@@ -143,8 +143,8 @@ def _fa_setup(monkeypatch, hist, adp_rows):
     monkeypatch.setattr(valueboard, "_roster_players", lambda lid: {})
     monkeypatch.setattr(valueboard.sleeper, "get_players", lambda: PMAP)
     monkeypatch.setattr(valueboard, "table_items", lambda: adp_rows.items())
-    monkeypatch.setattr(valueboard.adp_board, "rank_to_round", lambda r: 2)
-    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None: 2)
+    monkeypatch.setattr(valueboard.adp_board, "rank_to_round", lambda r, **k: 2)
+    monkeypatch.setattr(valueboard.adp_board, "adp_round_for_player", lambda m, s=None, **k: 2)
     return valueboard.free_agents("x", limit=10, hist=hist)
 
 

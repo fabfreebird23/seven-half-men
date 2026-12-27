@@ -11,6 +11,7 @@ and engine prices the two together.
 """
 from __future__ import annotations
 
+import itertools
 from collections import Counter
 from typing import Dict, List, Optional
 
@@ -92,10 +93,11 @@ def _plausible_slip(priced: List["engine.Price"], slot_of: Dict[str, int],
 def _next_round(pid: str, meta: dict):
     """The round he projects to go in NEXT summer's draft, from the next-year
     rank; the consensus board's round when FantasyCalc doesn't price him."""
+    rounds = config.keeper_rounds()
     nr = nextyear.league_rank(pid)
     if nr:
-        return adp_board.rank_to_round(nr)
-    return adp_board.adp_round_for_player(meta) if meta else None
+        return adp_board.rank_to_round(nr, rounds=rounds)
+    return adp_board.adp_round_for_player(meta, rounds=rounds) if meta else None
 
 
 def _market_rank(pid: str, pmap: dict) -> float:
@@ -111,8 +113,59 @@ def _market_rank(pid: str, pmap: dict) -> float:
     return float(row["rank"]) if row and row.get("rank") else 1e9
 
 
+def _rookie_slots(pids, hist, pmap: dict, slots: int) -> Dict[str, int]:
+    """player_id -> which rookie keeper slot he takes, best rookies first.
+
+    There are only `slots` of them. Every rookie on the roster used to be priced
+    as though he were in the first one, which started four players on the same
+    round and let the bump scatter them down the board to R12, R10, R7 - rounds
+    that correspond to no rule at all. The rest are priced on the regular path,
+    which is what keeping them actually costs.
+    """
+    eligible = [str(x) for x in pids if hist.is_rookie_keeper_eligible(str(x))]
+    eligible.sort(key=lambda x: _market_rank(x, pmap))
+    return {pid: i for i, pid in enumerate(eligible[:slots])}
+
+
+def slip(pids, owned: Optional[Counter], *, hist, pmap: dict) -> List["engine.Price"]:
+    """The best legal slip off one roster, landed on the picks he owns.
+
+    Chosen first and bumped second. Bumping the whole roster made players nobody
+    is keeping claim rounds too, which pushed a rookie keeper from R16 to R9.
+    """
+    slot_of = _rookie_slots(pids, hist, pmap, int(config.keeper_rules()["rookie"]))
+    priced = [p for p in (price_for(pid, hist=hist, pmap=pmap, slot=slot_of.get(str(pid)))
+                          for pid in pids) if p]
+    # Rookies first, so on a tie the rookie slot keeps the last round and the
+    # regular keeper moves up - the same way round as rows().
+    rookies = [p for p in priced if p.kind == "rookie"]
+    regulars = [p for p in priced if p.kind != "rookie" and p.eligible]
+    # Two undrafted pickups tie as well: the bigger bargain moves last, as there.
+    regulars.sort(key=lambda p: -(p.rounds_surplus if p.rounds_surplus is not None else -99))
+    n = min(int(config.keeper_rules()["regular"]), len(regulars))
+
+    def land(regs):
+        out = rookies + list(regs)
+        for p in out:
+            p.final_round, p.bumped, p.eligible, p.reason = p.base_round, False, True, ""
+        engine.allocate(out, owned)
+        # Somebody with no pick left to land on is worse than any value.
+        return (sum(p.eligible for p in out), engine.total_surplus(out))
+
+    # Every set of regulars, on the picks they would actually land on: taken one
+    # at a time, two 3rd-rounders both look good to a manager with no 2nd, and
+    # the second of them costs him a 1st.
+    best = max(itertools.combinations(regulars, n), key=land)
+    land(best)
+    return sorted(best, key=lambda p: -(p.surplus or 0)) + rookies
+
+
 def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
     """Every rostered player in the league, priced and sorted by surplus.
+
+    `season` is the one being PLAYED. A keeper is paid for in the draft after
+    it, so the picks that matter are season + 1's: its round count, and who
+    holds what once its trades are applied.
 
     Empty before the draft, which is the honest answer rather than a placeholder
     - nobody is on a roster yet, so nobody has a price yet.
@@ -133,22 +186,14 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
     except Exception:
         pmap = {}
 
-    owned = draftboard.owned_rounds(league_id, season)
+    owned = draftboard.owned_rounds(league_id, season + 1)
     kr = config.keeper_rules()
     slots = int(kr["rookie"])
     out: List[dict] = []
     collected = []          # (owner, price) - emitted once the value curve exists
     kept = []               # (adp_rank, final_round) for every projected keeper
     for owner, pids in rosters.items():
-        # There are only `slots` rookie keeper slots. Every rookie on the
-        # roster used to be priced as though he were in the first one, which
-        # started four players on the same round and let the bump scatter them
-        # down the board to R12, R10, R7 - rounds that correspond to no rule at
-        # all. Assign the slots to the best rookies by market, and price the
-        # rest on the regular path, which is what keeping them actually costs.
-        eligible = [str(x) for x in pids if hist.is_rookie_keeper_eligible(str(x))]
-        eligible.sort(key=lambda x: _market_rank(x, pmap))
-        slot_of = {pid: i for i, pid in enumerate(eligible[:slots])}
+        slot_of = _rookie_slots(pids, hist, pmap, slots)
         priced = [p for p in (price_for(pid, hist=hist, pmap=pmap, owner=owner,
                                         slot=slot_of.get(str(pid)))
                               for pid in pids) if p]
@@ -157,19 +202,19 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
         # competition among the players a manager would actually KEEP, not among
         # all sixteen on his roster. Allocating the whole roster meant sixteen
         # players claiming rounds off a fourteen-round board: the first rookie
-        # took R14, the next R13, and by the fourth there was nothing left, so
-        # the board printed R12, R10 and "no pick left" for players whose real
-        # price is R14, R13 and R5.
+        # took the last round, the next the one before it, and by the fourth
+        # there was nothing left, so the board printed R12, R10 and "no pick
+        # left" for players whose real price is a last round or R5.
         #
         # The slip is `regular` + `rookie` deep. Everyone outside it is priced
         # in isolation, which is the honest answer to "what would he cost me" -
-        # he is not competing with anyone because he is not being kept.
+        # he is not competing with anyone because he is not being kept. He still
+        # has to land on a pick his manager actually holds.
         slip = _plausible_slip(priced, slot_of, kr)
         engine.allocate(slip, owned.get(owner, Counter()))
         for p in priced:
             if p not in slip:
-                p.final_round = p.base_round
-                p.bumped = False
+                engine.allocate([p], owned.get(owner, Counter()))
         kept += [(p.adp_rank, p.final_round) for p in slip if p.adp_rank and p.final_round]
         collected += [(owner, p) for p in priced]
 
@@ -178,7 +223,7 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
     # by rounds, so this isn't circular); real submitted keepers would be the
     # better source once a season of them exists.
     engine.set_value_curve(engine.replacement_by_round(
-        kept, len(rosters), int(config.keeper_rounds())))
+        kept, len(rosters), int(config.keeper_rounds(season))))
 
     # A second pass, by VALUE. Slips projected by rounds never keep an elite
     # player at his 1st-round price (0 rounds of surplus), so pass one leaves
@@ -202,7 +247,7 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
         engine.allocate(slip, owned.get(owner, Counter()))
         kept += [(p.adp_rank, p.final_round) for p in slip if p.adp_rank and p.final_round]
     engine.set_value_curve(engine.replacement_by_round(
-        kept, len(rosters), int(config.keeper_rounds())))
+        kept, len(rosters), int(config.keeper_rounds(season))))
     for p, fr, bumped in snapshot:
         p.final_round, p.bumped = fr, bumped
     for owner, p in collected:
@@ -214,6 +259,8 @@ def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
             "adp_rank": p.adp_rank,
             "eligible": p.eligible, "reason": p.reason,
             "from_rookie_draft": p.from_rookie_draft,
+            # Where he came from, whatever slot he is in now.
+            "rookie_draft": hist.has_rookie_draft_provenance(str(p.player_id)),
             # What this league actually paid for him, and the only
             # valuation worth comparing a keeper price against in-season:
             # the ADP board is the preseason consensus everyone drafted
@@ -276,7 +323,7 @@ def free_agents(league_id: str = None, limit: int = 30, hist=None) -> List[dict]
     for key, row in sorted(table_items(), key=lambda kv: kv[1]["rank"]):
         if key in rostered_keys:
             continue
-        adp = adp_board.rank_to_round(row["rank"])
+        adp = adp_board.rank_to_round(row["rank"], rounds=last)
         pid = by_name.get(key)
         priced = price_for(pid, hist=hist, pmap=pmap, last_round=last) if pid else None
         if priced and priced.final_round:

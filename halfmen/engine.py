@@ -9,7 +9,8 @@ The whole ruleset in one place:
                      yr3  ADP, no choice
                      yr4  the wall - gone unless franchised
 
-  rookie keepers     your last pick, then the one before it (R14, R13).
+  rookie keepers     your last pick, then the one before it. "Last" is the
+                     draft he is kept INTO: R16 and R15 from 2027.
                      No clock. Must have been DRAFTED in his NFL rookie season,
                      in either draft. Trading him converts him to a regular
                      keeper at his original draft round with the clock at yr 1.
@@ -25,7 +26,7 @@ The whole ruleset in one place:
                      for whoever owns him at submission time.
 
 "Cheaper" always means the LATER round. Round 1 is the most expensive pick on
-the board, round 14 the least.
+the board, the last round the least.
 """
 from __future__ import annotations
 
@@ -212,7 +213,7 @@ def franchise_price(peak_round: int) -> int:
     return int(peak_round)
 
 def rookie_cost_rounds(count: int, last_round: int) -> List[int]:
-    """Rookie keepers cost your last picks, cheapest first: R14, then R13."""
+    """Rookie keepers cost your last picks, cheapest first: R16, then R15."""
     return [last_round - i for i in range(count)]
 
 
@@ -327,10 +328,11 @@ def convert_traded_rookie(original_draft_round: Optional[int] = None, *,
 # slip validation
 # --------------------------------------------------------------------------
 
-def validate(prices: List[Price]) -> List[str]:
+def validate(prices: List[Price], owned: Optional[Counter] = None) -> List[str]:
     """Problems with a submitted slip, in plain language. There are no position
     caps in this league, so the only real constraints are the slot counts, the
-    wall, and owning the picks."""
+    wall, and owning the picks. `owned` is how many of each round he holds: a
+    manager who traded for a second 9th may spend both. Without it, one each."""
     kr = config.keeper_rules()
     errs: List[str] = []
 
@@ -353,8 +355,10 @@ def validate(prices: List[Price]) -> List[str]:
 
     rounds = Counter(p.final_round for p in prices if p.final_round)
     for rd, n in rounds.items():
-        if n > 1:
-            errs.append("%d keepers priced at R%d - you only own one." % (n, rd))
+        have = 1 if owned is None else owned.get(rd, 0)
+        if n > have:
+            errs.append("%d keepers priced at R%d - you only own %s." % (
+                n, rd, "one" if have == 1 else have or "none"))
     return errs
 
 

@@ -28,7 +28,10 @@ def owned_rounds(league_id: str = None, season: int = None) -> Dict[str, Counter
     """owner_id -> Counter of rounds they hold in `season`'s veteran draft.
 
     Starts from one pick per round per team, then applies Sleeper's traded-pick
-    log: the original owner loses it and the new owner gains it.
+    list: the original owner loses it and the current owner gains it. Sleeper
+    keeps ONE entry per pick however often it moves, so the team to debit is
+    `roster_id`, whose pick it was. `previous_owner_id` is only the last seller,
+    who on a pick that has moved twice never had one of his own to lose.
     """
     league_id = league_id or config.league_id()
     season = int(season or config.season())
@@ -45,8 +48,7 @@ def owned_rounds(league_id: str = None, season: int = None) -> Dict[str, Counter
         rnd = int(tp.get("round") or 0)
         if not (1 <= rnd <= rounds):
             continue
-        loser = roster_owner.get(int(tp.get("previous_owner_id") or 0)) \
-            or roster_owner.get(int(tp.get("roster_id") or 0))
+        loser = roster_owner.get(int(tp.get("roster_id") or 0))
         winner = roster_owner.get(int(tp.get("owner_id") or 0))
         if loser in owned and owned[loser][rnd] > 0:
             owned[loser][rnd] -= 1

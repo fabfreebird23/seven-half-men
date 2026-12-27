@@ -296,11 +296,13 @@ def player_data_warning() -> None:
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def owned_map() -> Dict[str, Counter]:
+def keeper_picks() -> Dict[str, Counter]:
+    """Who holds what in NEXT season's draft, which is the one a keeper is paid
+    for in. This season's picks were spent in August."""
     try:
-        return draftboard.owned_rounds(LG, SEASON)
+        return draftboard.owned_rounds(LG, SEASON + 1)
     except Exception:
-        rounds = config.veteran_rounds()
+        rounds = config.keeper_rounds()
         return {o: Counter({r: 1 for r in range(1, rounds + 1)}) for o in config.managers()}
 
 
@@ -1065,7 +1067,7 @@ def _dtxt(r: dict) -> str:
 def _drafted_cell(r: dict) -> str:
     rd = _drafted_round(r)
     if not rd:
-        return ('<span class="tiny">rookie draft</span>' if r.get("from_rookie_draft")
+        return ('<span class="tiny">rookie draft</span>' if r.get("rookie_draft")
                 else '<span class="tiny">undrafted</span>')
     cost = r.get("cost")
     gain = (cost - rd) if cost else 0
@@ -2974,6 +2976,9 @@ def _ladder_steps(r: dict) -> list:
     return steps
 
 
+_BUMPED = " &middot; bumped to a pick you own"
+
+
 def _keeper_outlook_rows(owner: str) -> list:
     nxt = SEASON + 1
     kr = config.keeper_rules()
@@ -3002,7 +3007,7 @@ def _keeper_outlook_rows(owner: str) -> list:
                                         (" &middot; drafted R%d" % anchor) if anchor
                                         else "" if r.get("from_rookie_draft") else " &middot; undrafted pickup"))
             if r.get("bumped"):
-                x["how"] += " &middot; bumped to a pick you own"
+                x["how"] += _BUMPED
         rows.append(x)
 
     # The slip: rookie slots from rookie-designated keepers, regular slots from
@@ -3053,7 +3058,7 @@ def _keeper_card_html(r: dict) -> str:
             f'<div class="kc-how">{r["how"] or "&nbsp;"} &middot; {adp}</div></div>{val}</div>')
 
 
-def _render_slip_outlook(me: str, on_slip: set) -> None:
+def _render_slip_outlook(me: str, on_slip: Dict[str, "engine.Price"]) -> None:
     """What used to be the in-season "2027 Keepers" page, under the slip it
     duplicated: what the slip means for the rest of this season, and every
     player on the roster priced year by year. Keep / first-out / cut come from
@@ -3065,6 +3070,13 @@ def _render_slip_outlook(me: str, on_slip: set) -> None:
     for r in rows:
         if r["verdict"] != "blocked":
             r["verdict"] = "keep" if r["_pid"] in on_slip else "cut"
+        # The bump depends on who else is on the slip, so a player on THIS slip
+        # shows the round he lands on here, not in the league-wide projection.
+        p_ = on_slip.get(r["_pid"])
+        if p_ and p_.final_round and r["ladder"]:
+            r["ladder"][0] = (r["ladder"][0][0], "R%d" % p_.final_round)
+            r["Value"] = p_.surplus
+            r["how"] = r["how"].replace(_BUMPED, "") + (_BUMPED if p_.bumped else "")
     cuts = sorted((r for r in rows if r["verdict"] == "cut" and r["Value"] is not None),
                   key=lambda r: -r["Value"])
     if cuts:
@@ -4130,14 +4142,17 @@ def render_keepers(leaf=None):
             'player taken in the 4th banks %d.</div>' % (
                 three_year_surplus(12, 3), three_year_surplus(4, 3)), unsafe_allow_html=True)
 
+        # Once this season's draft has run, "the round you are about to spend" is
+        # one of next season's.
+        _rds = config.keeper_rounds() if _draft_done("veteran") else config.veteran_rounds()
         theme.bar("Who is actually there", "consensus board by round")
         c1, c2 = st.columns([1, 3])
         with c1:
-            rd = st.number_input("Round", 1, config.veteran_rounds(), 8, key="board_round")
+            rd = st.number_input("Round", 1, _rds, 8, key="board_round")
         with c2:
             pos_filter = st.multiselect("Positions", ["QB", "RB", "WR", "TE"],
                                         default=["QB", "RB", "WR", "TE"], key="board_pos")
-        pool = [v for v in adp_board.by_round().get(int(rd), [])
+        pool = [v for v in adp_board.by_round(rounds=_rds).get(int(rd), [])
                 if (v.get("position") or "").upper() in pos_filter]
         if pool:
             breaks = max(1, int(rd) - 5)
@@ -4176,7 +4191,7 @@ def render_keepers(leaf=None):
             'contract you are signing: what he costs to hold each year, and what you bank if he turns '
             'out better than where you took him.</div>', unsafe_allow_html=True)
 
-        pick_round = st.slider("Round", 1, config.veteran_rounds(), min(9, config.veteran_rounds()),
+        pick_round = st.slider("Round", 1, _rds, min(9, _rds),
                                key="draft_round")
         path = contract_path(pick_round, None)
         ladder = [
@@ -4214,7 +4229,7 @@ def render_keepers(leaf=None):
                 'reason the early rounds are about winning now and the late rounds are about next '
                 'year.</div>', unsafe_allow_html=True)
 
-        here = adp_board.by_round().get(pick_round, [])[:12]
+        here = adp_board.by_round(rounds=_rds).get(pick_round, [])[:12]
         if here:
             st.markdown(
                 '<div class="tiny" style="margin:12px 0 6px">Who the market has in round %d</div>'
@@ -4238,33 +4253,9 @@ def render_keepers(leaf=None):
         else:
             pmap = players_map()
             hist = history.build(LG)
-            owned = owned_map().get(VIEW, Counter())
-            prices = []
-            for pid in my_players:
-                meta = pmap.get(str(pid)) or {}
-                name = meta.get("full_name") or str(pid)
-                adp = adp_board.adp_round_for_player(meta) if meta else None
-                yr = hist.keeper_year(str(pid)) + 1
-                dr = hist.draft_round(str(pid)) or config.keeper_rounds()
-                from_rookie = hist.has_rookie_draft_provenance(str(pid))
-                if hist.is_rookie_keeper_eligible(str(pid)):
-                    prices.append(engine.price_rookie(
-                        str(pid), name, meta.get("position") or "", slot=0,
-                        last_round=config.keeper_rounds(), adp_round=adp))
-                else:
-                    # A rookie-draft player has no veteran round; the premium stands
-                    # in for one and price_regular ignores draft_round entirely.
-                    prices.append(engine.price_regular(
-                        str(pid), name, meta.get("position") or "",
-                        draft_round=hist.keeper_anchor(str(pid)) or dr, year=yr,
-                        adp_round=adp, from_rookie_draft=from_rookie))
+            owned = keeper_picks().get(VIEW, Counter())
             value_rows()              # installs the keeper-value curve
-            for p_ in prices:         # ...and value needs each player's ADP rank
-                r_ = valueboard._market_rank(p_.player_id, pmap)
-                if r_ < 1e9:
-                    p_.adp_rank = r_
-            engine.allocate(prices, owned)
-            slip = engine.best_slip(prices)
+            slip = valueboard.slip(my_players, owned, hist=hist, pmap=pmap)
             _tot = engine.total_surplus(slip)
             _best = max(slip, key=lambda p: p.surplus or -99, default=None)
             st.markdown(_bh("ink", "Your slip · %d keepers · %d regular, %d rookie, %d franchise" % (
@@ -4275,12 +4266,12 @@ def render_keepers(leaf=None):
                                 if _best and _best.final_round else ""),
                             photo=_best.player_id if _best else None), unsafe_allow_html=True)
             st.markdown("".join(contract_card(p) for p in slip), unsafe_allow_html=True)
-            errs = engine.validate(slip)
+            errs = engine.validate(slip, owned)
             if errs:
                 for e in errs:
                     st.markdown('<div class="banner" style="border-color:var(--bad);'
                                 'color:var(--bad)">%s</div>' % esc(e), unsafe_allow_html=True)
-            _render_slip_outlook(VIEW, {str(p_.player_id) for p_ in slip})
+            _render_slip_outlook(VIEW, {str(p_.player_id): p_ for p_ in slip})
 
 
         # ---------------------------------------------------------------- value board
@@ -5102,7 +5093,7 @@ def render_draft(leaf=None):
         # The point of this board is not the grid, it is what a pick here is
         # worth to hold - which is different from every other pick in the league.
         prem = engine.rookie_draft_premium()
-        last = config.veteran_rounds()
+        last = config.keeper_rounds()      # kept into NEXT season's draft
         st.markdown(
             '<div class="card" style="margin-top:12px"><div class="eyebrow">What a pick here '
             'buys you</div>%s</div>' % "".join(
