@@ -106,7 +106,7 @@ def test_a_submitted_slip_is_counted(monkeypatch):
     monkeypatch.setattr(sleeper, "get_rosters", lambda lid: roster())
     storage.submit(ME, [{"player_id": "1", "kind": "regular", "round": 4},
                         {"player_id": "2", "kind": "rookie", "round": 13}],
-                   config.season())
+                   config.season() + 1)          # the draft it is for
     body = home()
     assert "on your slip" in body
     assert "2<small>/%d</small>" % config.keeper_rules()["total"] in body

@@ -53,11 +53,10 @@ def test_traded_rounds_show_as_traded(monkeypatch):
 
 
 def test_capital_counts_live_picks(monkeypatch):
-    monkeypatch.setattr(draftboard, "owned_rounds",
-                        lambda *a, **k: {o: Counter({r: 1 for r in range(1, 14)}) for o in OWNERS})
+    monkeypatch.setattr(draftboard, "pick_owners", lambda *a, **k: {})      # all their own
     caps = draftboard.capital(OWNERS, {"a": [{"round": 1}, {"round": 2}]}, 2026)
     a = next(c for c in caps if c["owner_id"] == "a")
-    assert a["held"] == 13 and a["eaten"] == 2 and a["live"] == 11
+    assert a["held"] == 14 and a["eaten"] == 2 and a["live"] == 12
 
 
 # ---------------------------------------------- selection order -> slots

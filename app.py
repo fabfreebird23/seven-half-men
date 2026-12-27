@@ -63,7 +63,7 @@ with sys.__dict__.setdefault("_halfmen_lock", threading.RLock()):
 
     from halfmen import (adp_board, agenda, config, draftboard, engine, history, lottery,
                          live, minutes, nav, voice, phase, playoff_home, playoffs, playoffs_view, recap, cover,
-                         gameday, picks, pot, remote, rulebook, season, sleeper, stakes, storage,
+                         gameday, picklist, picks, pot, remote, rulebook, season, sleeper, stakes, storage,
                          taxi, theme, tradeblock, valueboard)
 
 st.set_page_config(page_title="7½ Men", page_icon="🏈", layout="wide")
@@ -234,24 +234,25 @@ def first_draw() -> dict:
     return saved or st.session_state.get("first_draw") or {}
 
 
-def submitted_keepers() -> dict:
-    """owner_id -> [{"round", "name", "kind"}]. Empty until the first slip is
-    submitted, which is a year away - the draft board and the capital strip both
-    have to render sensibly against nothing."""
+def submitted_keepers(year: int) -> dict:
+    """owner_id -> slip entries, for the slips that spend `year`'s picks. Empty
+    until the first one is filed."""
     try:
-        teams = (storage.load(SEASON) or {}).get("teams") or {}
+        return {o: rows for o, rows in storage.slips(storage.load(year)).items() if rows}
     except Exception:
         return {}
-    out = {}
-    for owner, blob in teams.items():
-        rows = []
-        for e in (blob or {}).get("entries") or []:
-            if e.get("round"):
-                rows.append({"round": int(e["round"]), "name": e.get("name") or "",
-                             "kind": e.get("kind") or "keeper"})
-        if rows:
-            out[str(owner)] = rows
-    return out
+
+
+def next_draft_year() -> int:
+    """The draft still to come, which is the one a slip or a pick is for now.
+    SEASON's own until it has been held, then the one after it."""
+    now = _phase()
+    if config.one_draft(SEASON) and now in ("pre_season", "keepers_open"):
+        room = _room(SEASON)
+        return SEASON + 1 if room and room.board().done else SEASON
+    spent = now in ("pre_season", "in_season", "offseason") or (
+        now == "keepers_open" and _draft_done("veteran"))
+    return SEASON + 1 if spent else SEASON
 
 
 # ---------------------------------------------------------------------------
@@ -633,7 +634,7 @@ def my_situation(view: str) -> dict:
     if priced:
         out["best"] = max(priced, key=lambda x: x["surplus"])
         out["worst"] = min(priced, key=lambda x: x["surplus"])
-    out["kept"] = len(submitted_keepers().get(str(view)) or [])
+    out["kept"] = len(submitted_keepers(next_draft_year()).get(str(view)) or [])
 
     try:
         bay = taxi.build(LG, SEASON, page_history()).get(str(view))
@@ -4864,6 +4865,53 @@ def player_pool() -> List[dict]:
     return out
 
 
+@st.cache_data(ttl=120, show_spinner=False)
+def _pick_owners(year: int) -> dict:
+    return draftboard.pick_owners(LG, year, ttl=120)
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _taxi_squads(year: int) -> dict:
+    return draftboard.taxi_squads(LG, year, history.build(LG))
+
+
+@st.cache_resource(show_spinner=False)
+def _last_good() -> dict:
+    """What Sleeper last said, so a failed read cannot blank a board mid-draft."""
+    return {}
+
+
+def _room(year: int):
+    """`year`'s draft, or None when Sleeper will not say who owns its picks.
+    There is no safe guess to make there: it would put the wrong team on the
+    clock."""
+    if not config.one_draft(year):
+        order = ((_live_order(live.VETERAN) if year == SEASON else []) or config.veteran_slots()
+                 or first_draw().get("veteran") or owner_ids())
+        return picklist.Room(season=year, order=order, rounds=config.veteran_rounds(year),
+                             snake=bool(config.drafts().get("snake", True)))
+    kept = _last_good()
+    for what, read in (("owners", _pick_owners), ("taxi", _taxi_squads)):
+        try:
+            kept[what, year] = read(year)
+        except Exception:          # noqa: BLE001
+            pass
+    if ("owners", year) not in kept or ("taxi", year) not in kept:
+        return None
+    return draftboard.room(year, owners=kept["owners", year], taxi=kept["taxi", year], name=_pname)
+
+
+def _room_years() -> List[int]:
+    """The boards there are to look at: this season's, the next one once this
+    season's draft has been held, and 2026's for as long as it is last year's."""
+    out = [SEASON]
+    if next_draft_year() > SEASON and config.one_draft(SEASON + 1):
+        out.append(SEASON + 1)
+    if SEASON > int(config.league()["first_season"]) and not config.one_draft(SEASON - 1):
+        out.insert(0, SEASON - 1)
+    return out
+
+
 def draft_room(leaf=None) -> None:
     """Eight people round a table, one screen, one pick at a time.
 
@@ -4872,20 +4920,29 @@ def draft_room(leaf=None) -> None:
     written to the season blob, which the value board and every keeper price
     read from.
     """
-    kind = picks.VETERAN
-    rounds = config.veteran_rounds(SEASON)
-    snake = bool(config.drafts().get("snake", True))
-    order = (_live_order(live.VETERAN) or config.veteran_slots()
-             or first_draw().get("veteran") or owner_ids())
-
-    made = len(picks.load(kind, SEASON))
-    total = rounds * len(order)
-    live_board = made < total
-    theme.bar("Draft room", "%d rounds &middot; %d picks &middot; %s" % (
-        rounds, total,
+    years = _room_years()
+    # The next draft takes over the page the moment its order is set.
+    year = next((y for y in years if str(y) == _qp("y")),
+                years[-1] if None not in (config.draft_slots(years[-1]) or [None]) else SEASON)
+    if len(years) > 1:
+        st.markdown('<div class="yrs">%s</div>' % "".join(
+            '<a class="chip%s" href="%s" target="_self">%d draft</a>' % (
+                " solid" if y == year else "", esc(_href_with(y=y)), y) for y in years),
+            unsafe_allow_html=True)
+    room = _room(year)
+    if room is None:
+        theme.bar("Draft room", "the %d draft" % year)
+        st.markdown('<div class="banner" style="border-color:var(--bad)"><b>Sleeper is not answering.</b> '
+                    'Without its traded picks this page cannot say who owns what, so it is not '
+                    'guessing. Refresh in a minute.</div>', unsafe_allow_html=True)
+        return
+    board = room.board()
+    live_board = board.ready and not board.done
+    theme.bar("Draft room", "%s%d rounds &middot; %d picks &middot; %s" % (
+        "%d &middot; " % year if config.one_draft(year) else "", room.rounds, len(board.picks),
         "live &middot; refreshing every %ds" % _ROOM_POLL if live_board
-        else "complete &middot; this app is the record"))
-    (room_live if live_board else room_done)(kind, order, rounds, snake)
+        else "complete &middot; this app is the record" if board.ready else "order not set yet"))
+    (room_live if live_board else room_done)(year)
 
 
 # How often an open draft room repaints itself for everyone watching.
@@ -4917,6 +4974,10 @@ def save_or_say(what: str, fn, *args, **kwargs) -> bool:
     try:
         fn(*args, **kwargs)
         return True
+    except picklist.Refused as no:
+        # Nothing went wrong: the board moved first. Repaint it, and say so there.
+        st.session_state["room_said"] = str(no)
+        return True
     except Exception as exc:
         st.error(
             "Couldn't save %s \u2014 GitHub is throttling writes. The board stays live and "
@@ -4926,24 +4987,24 @@ def save_or_say(what: str, fn, *args, **kwargs) -> bool:
 
 
 @st.fragment(run_every=_ROOM_POLL)
-def room_live(kind, order, rounds, snake) -> None:
+def room_live(year) -> None:
     """The open board, repainting itself every few seconds for the whole room.
 
     Without this only the person who entered the pick saw it land; everyone
     else sat on a stale board until they touched something. `run_every` is what
     makes it a shared screen rather than eight private ones.
     """
-    room_body(kind, order, rounds, snake)
+    room_body(year)
 
 
-def room_done(kind, order, rounds, snake) -> None:
-    """The finished board. Same render, no polling - a completed draft cannot
-    change, and a page that reruns every few seconds forever is a page that
-    keeps asking GitHub about a file nobody is writing."""
-    room_body(kind, order, rounds, snake)
+def room_done(year) -> None:
+    """The finished board, or one with no order yet. Same render, no polling - a
+    completed draft cannot change, and a page that reruns every few seconds
+    forever is a page that keeps asking GitHub about a file nobody is writing."""
+    room_body(year)
 
 
-def room_body(kind, order, rounds, snake) -> None:
+def room_body(year) -> None:
     """Clock, entry and board, all in one fragment.
 
     Everything that changes when a pick lands lives in here, so
@@ -4952,34 +5013,90 @@ def room_body(kind, order, rounds, snake) -> None:
     handing its transcript back over the websocket, entering a pick stopped
     being a page load and became a small update to the part that changed.
     """
-    made = picks.load(kind, SEASON)
-    taken = {str(p["player_id"]) for p in made}
-    seats = picks.board_seats(order, rounds, snake)
-    seat = seats[len(made)] if len(made) < len(seats) else None
-    unlocked = room_unlocked()
+    room = _room(year)
+    data = storage.load(year)
+    board = room.board(data)
+    made = (data.get("picks") or {}).get(room.kind) or []
+    one = config.one_draft(year)
+    seat = board.on_clock
 
-    if seat is None:
-        st.markdown('<div class="banner" style="border-color:var(--good)"><b>Draft complete.</b> '
-                    'All %d picks are in.</div>' % len(seats), unsafe_allow_html=True)
-    else:
-        st.markdown(
-            '<div class="clockcard"><div class="l"><div class="k">On the clock</div>'
-            '<div class="w">%s</div><div class="tm">%s</div></div>'
-            '<div class="r"><div class="k">Pick</div><div class="v">%s</div>'
-            '<div class="tm">%d of %d &middot; round %d %s</div></div></div>' % (
-                esc(who(seat["owner_id"])), esc(team_of(seat["owner_id"])), seat["label"],
-                len(made), len(seats), seat["round"],
-                "&larr; snaking back" if (snake and seat["round"] % 2 == 0) else "&rarr;"),
-            unsafe_allow_html=True)
+    said = st.session_state.pop("room_said", None)
+    if said:
+        st.markdown('<div class="heardline bad">%s</div>' % esc(said), unsafe_allow_html=True)
 
     if seat is not None:
-        if not unlocked:
+        st.markdown(
+            '<div class="clockcard"><div class="l"><div class="k">On the clock</div>'
+            '<div class="w">%s</div><div class="tm">%s%s</div></div>'
+            '<div class="r"><div class="k">Pick</div><div class="v">%s</div>'
+            '<div class="tm">%d of %d &middot; round %d %s</div></div></div>' % (
+                esc(who(seat.owner_id)), esc(team_of(seat.owner_id)),
+                " &middot; %s&rsquo;s pick" % esc(_first(seat.origin)) if seat.traded else "", seat.label,
+                board.made, board.to_make, seat.round,
+                "&larr; snaking back" if (room.snake and seat.round % 2 == 0) else "&rarr;"),
+            unsafe_allow_html=True)
+        if one:
+            room_next(board, seat)
+    elif board.ready:
+        st.markdown('<div class="banner" style="border-color:var(--good)"><b>Draft complete.</b> '
+                    'All %d picks are in.</div>' % board.to_make, unsafe_allow_html=True)
+    if one:
+        room_state(year, room, board, data)
+
+    # Undo has to outlast the final pick, or a mistake in it could never be fixed.
+    if seat is not None or (one and board.ready):
+        if not room_unlocked():
             room_lock_ui()
         else:
-            room_controls(kind, order, rounds, snake, made, taken)
+            room_controls(room, board, made)
         storage_note()
 
-    room_board(kind, order, rounds, snake)
+    room_board(room, board)
+    if one:
+        room_teams(board)
+
+
+def room_next(board, seat) -> None:
+    """Who is up after this one, with the keepers' picks they skip over."""
+    coming, left = [], 3
+    for p in board.after(seat):
+        if p.keeper:
+            coming.append('<span class="chip skip">%s %s, kept</span>' % (p.label, esc(p.keeper["name"])))
+        elif p.open:
+            coming.append('<span class="chip">%s <b>%s</b></span>' % (p.label, esc(_first(p.owner_id))))
+            left -= 1
+            if not left:
+                break
+    if coming:
+        st.markdown('<div class="upnext"><span class="k">Next</span>%s</div>' % "".join(coming),
+                    unsafe_allow_html=True)
+
+
+def room_state(year, room, board, data) -> None:
+    """What is still missing before the board can be trusted."""
+    if not board.ready:
+        chosen = [(i + 1, o) for i, o in enumerate(config.draft_slots(year)) if o]
+        st.markdown(
+            '<div class="banner"><b>The %d draft order is not set yet.</b> The lottery decides who '
+            'chooses first, then each manager takes a slot. %s Until then the board shows who owns '
+            'each pick, but not when it comes up.</div>' % (
+                year, "%d of %d chosen: %s." % (len(chosen), len(board.order), ", ".join(
+                    "%s has slot %d" % (esc(_first(o)), n) for n, o in chosen))
+                if chosen else "Nobody has chosen yet."),
+            unsafe_allow_html=True)
+    filed = storage.slips(data)
+    waiting = [o for o in owner_ids() if o not in filed]
+    if waiting and not board.done:
+        st.markdown(
+            '<div class="tiny" style="margin:8px 0;color:var(--warn)">%s Until a team files, its keepers '
+            'are not on the board and could be drafted.</div>' % (
+                "No keeper slips are in yet." if not filed else
+                "%d of %d keeper slips are in. Waiting on %s." % (
+                    len(filed), len(owner_ids()), ", ".join(esc(_first(o)) for o in waiting))),
+            unsafe_allow_html=True)
+    for line in board.problems:
+        st.markdown('<div class="banner" style="border-color:var(--bad);margin-bottom:6px">%s</div>'
+                    % esc(line), unsafe_allow_html=True)
 
 
 def rerun_here() -> None:
@@ -4996,19 +5113,27 @@ def rerun_here() -> None:
         st.rerun()
 
 
-def room_controls(kind, order, rounds, snake, made, taken) -> None:
+def room_controls(room, board, made) -> None:
     """Say it or type it. Called from inside the fragment, so every path here
     reruns the fragment rather than the page."""
-    pool = player_pool()
+    seat = board.on_clock
 
+    def undo_button():
+        if st.button("Undo last pick", disabled=not made):
+            if save_or_say("the undo", picklist.undo, room, made[-1]):
+                rerun_here()
+
+    if seat is None:
+        return undo_button()
+
+    pool = player_pool()
     said = _voice_component()(key="hm_voice", default=None)
     if said and said.get("seq") != st.session_state.get("voice_seq"):
         st.session_state["voice_seq"] = said.get("seq")
         heard = said.get("text", "")
-        got = voice.match(heard, pool, exclude=taken)
+        got = voice.match(heard, pool, exclude=set(board.taken))
         if got and got["sure"]:
-            if save_or_say("that pick", picks.add, kind, got["player"],
-                           order, rounds, snake, SEASON):
+            if save_or_say("that pick", picklist.enter, room, got["player"], seat.overall):
                 rerun_here()
         elif got:
             st.session_state["room_pick"] = got["player"]["name"]
@@ -5021,7 +5146,7 @@ def room_controls(kind, order, rounds, snake, made, taken) -> None:
                         % esc(heard), unsafe_allow_html=True)
 
     labels = {"%s  \u00b7  %s %s" % (p["name"], p["position"], p["team"]): p
-              for p in pool if p["id"] not in taken}
+              for p in pool if p["id"] not in board.taken}
     keys = list(labels)
     pre = st.session_state.pop("room_pick", None)
     idx = next((i for i, k in enumerate(keys) if k.startswith(pre + "  \u00b7")), None) \
@@ -5033,45 +5158,43 @@ def room_controls(kind, order, rounds, snake, made, taken) -> None:
     with c1:
         if st.button("Lock it in", type="primary", disabled=not chosen,
                      use_container_width=True):
-            if save_or_say("that pick", picks.add, kind, labels[chosen],
-                           order, rounds, snake, SEASON):
+            if save_or_say("that pick", picklist.enter, room, labels[chosen], seat.overall):
                 rerun_here()
     with c2:
-        if st.button("Undo last pick", disabled=not made):
-            if save_or_say("the undo", picks.undo, kind, SEASON):
-                rerun_here()
+        undo_button()
 
 
-def room_board(kind, order, rounds, snake) -> None:
-    """The grid. Split out so the fragment can repaint it without the page."""
-    made = picks.load(kind, SEASON)
-    seats = picks.board_seats(order, rounds, snake)
-    seat = seats[len(made)] if len(made) < len(seats) else None
+def room_board(room, board) -> None:
+    """The grid. A column is the slot a pick came from, so a traded one says who
+    has it now, and a manager's own colour follows the picks he holds."""
+    seat = board.on_clock
     st.markdown('<div class="poskey">%s</div>' % "".join(
         '<span><i style="background:var(--%s)"></i>%s</span>' % (p.lower(), p)
         for p in ("QB", "RB", "WR", "TE")), unsafe_allow_html=True)
 
-    by_seat = {}
-    for i, p in enumerate(made):
-        by_seat[i] = p
     cells = []
-    for r in range(1, rounds + 1):
+    for r in range(1, board.rounds + 1):
         row = ["<td class='rh'>R%d</td>" % r]
-        for c, owner in enumerate(order):
-            i = (r - 1) * len(order) + (
-                (len(order) - 1 - c) if (snake and r % 2 == 0) else c)
-            got = by_seat.get(i)
-            lbl = seats[i]["label"] if i < len(seats) else ""
+        for owner in board.order:
+            p = board.cell(r, owner)
+            got = p.made
+            if p.keeper and not got:
+                _nm, pos, nfl = get_player_meta().get(p.keeper["player_id"], ("", "", ""))
+                got = {"name": p.keeper["name"], "position": pos, "team": nfl}
             cls = []
             if got:
                 cls += ["dhas", "p-%s" % (got.get("position") or "")]
-            if seat and i == len(made):
+            if p.keeper:
+                cls.append("dkept")
+            if p is seat:
                 cls.append("dnow")
-            if owner == VIEW:
+            if p.owner_id == VIEW:
                 cls.append("dmine")
             row.append(
-                "<td class='%s'><div class='dcell'><div class='l'>%s</div>%s</div></td>" % (
-                    " ".join(cls), lbl,
+                "<td class='%s'><div class='dcell'><div class='l'>%s%s%s</div>%s</div></td>" % (
+                    " ".join(cls), p.label if board.ready else "",
+                    " <b>&rarr; %s</b>" % esc(_first(p.owner_id)) if p.traded else "",
+                    " <em>kept</em>" if p.keeper else "",
                     ("<div class='n'>%s</div><div class='p pos-%s'>%s</div>" % (
                         esc(got["name"]), got.get("position", ""),
                         " &middot; ".join(
@@ -5081,10 +5204,37 @@ def room_board(kind, order, rounds, snake) -> None:
     st.markdown(
         '<div class="dboard"><table class="dboard"><colgroup><col class="rh">%s</colgroup>'
         '<tr><th class="rh"></th>%s</tr>%s</table></div>' % (
-            "".join("<col>" for _ in order),
+            "".join("<col>" for _ in board.order),
             "".join("<th title='%s'>%s</th>" % (esc(team_of(o)), esc(who(o).split()[0]))
-                    for o in order),
+                    for o in board.order),
             "".join(cells)), unsafe_allow_html=True)
+
+
+def room_teams(board) -> None:
+    """Each team's list so far, and what it has left to pick with."""
+    theme.bar("The teams", "picks left &middot; who they have")
+    cards = []
+    for o in sorted(board.order, key=lambda o: o != VIEW):
+        mine = board.of(o)
+        left = [p for p in mine if p.open]
+        held = Counter(p.round for p in mine)
+        none = [r for r in range(1, board.rounds + 1) if not held[r]]
+        extra = [r for r in held if held[r] > 1]
+        taxied = board.taxi.get(o) or []
+        rows = ["<li><i>%s</i>%s%s</li>" % (
+                    p.label if board.ready else "R%d" % p.round,
+                    esc((p.made or p.keeper)["name"]), "<em>kept</em>" if p.keeper else "")
+                for p in mine if not p.open] + [
+                "<li><i>Taxi</i>%s</li>" % esc(_pname(x)) for x in taxied]
+        cards.append(
+            '<div class="rteam%s"><b>%s</b><span>%d pick%s left &middot; %d kept &middot; %d on taxi</span>'
+            '%s%s<ul>%s</ul></div>' % (
+                " me" if o == VIEW else "", esc(who(o)), len(left), "" if len(left) == 1 else "s",
+                sum(1 for p in mine if p.keeper), len(taxied),
+                "<span>No pick in %s</span>" % ", ".join("R%d" % r for r in none) if none else "",
+                "<span>Extra pick in %s</span>" % ", ".join("R%d" % r for r in sorted(extra)) if extra else "",
+                "".join(rows)))
+    st.markdown('<div class="rteams">%s</div>' % "".join(cards), unsafe_allow_html=True)
 
 
 def draft_entry(which: str, pick_order, rounds: int, snake: bool) -> None:
@@ -5229,11 +5379,9 @@ def render_draft(leaf=None):
         # Once this season's draft has run, its picks are spent - the capital
         # that matters is next year's, and from 2027 that is the one 16-round board.
         # Keeper slips can open while SEASON is still the year just played.
-        spent = _phase() in ("pre_season", "in_season", "offseason") or (
-            _phase() == "keepers_open" and _draft_done("veteran"))
-        cap_year = SEASON + 1 if spent else SEASON
+        cap_year = next_draft_year()
         owned_by = draftboard.owned_rounds(LG, cap_year)
-        keep_by = submitted_keepers()
+        keep_by = submitted_keepers(cap_year)
         rounds_n = config.veteran_rounds(cap_year)
         _mine = owned_by.get(VIEW, Counter())
         _missing = [r for r in range(1, rounds_n + 1) if _mine.get(r, 0) <= 0]
@@ -5253,11 +5401,10 @@ def render_draft(leaf=None):
         for c in draftboard.capital(order, keep_by, cap_year, LG):
             oid = c["owner_id"]
             held = owned_by.get(oid, Counter())
-            eaten = Counter(int(k["round"]) for k in (keep_by.get(oid) or []) if k.get("round"))
             cap_rows.append([
                 '<div style="font-weight:650">%s</div><div class="tiny">%s</div>' % (
                     esc(who(oid)), esc(team_of(oid))),
-                theme.capital_strip(theme.capital_states(held, eaten, rounds_n)),
+                theme.capital_strip(theme.capital_states(held, c["eaten_rounds"], rounds_n)),
                 '<span class="mono" style="font-weight:700">%d</span>' % c["live"],
             ] + (['<span class="mono">%d</span>' % c["rookie_picks"]] if rookies else []))
         ledger_table(["Owner", "Round 1 \u2192 %d" % rounds_n, "Live"] + (["Rookie"] if rookies else []), cap_rows)

@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Optional
 
-from . import config, sleeper, storage
+from . import config, picklist, sleeper, storage
 from .names import normalize_name
 
 VETERAN = "veteran"
@@ -63,39 +63,22 @@ def board_seats(order: List[str], rounds: int, snake: bool = True) -> List[dict]
     those are opposites on even rounds, and mixing them is how a board ends up
     labelled one way and read out another.
     """
-    seats = []
-    n = len(order)
-    for rnd in range(1, rounds + 1):
-        row = list(order) if (not snake or rnd % 2 == 1) else list(reversed(order))
-        for i, owner in enumerate(row):
-            seats.append({"round": rnd, "pick": i + 1, "owner_id": owner,
-                          "label": "%d.%02d" % (rnd, i + 1)})
-    return seats
+    return [{"round": p.round, "pick": p.pick, "owner_id": p.owner_id, "label": p.label}
+            for p in picklist.seats(order, rounds, snake)]
 
 
 def add(kind: str, player: dict, order: List[str], rounds: int,
         snake: bool = True, season: int = None) -> dict:
-    """Put one player in the next open seat. Returns the pick, or {} if full."""
-    made = load(kind, season)
-    seats = board_seats(order, rounds, snake)
-    if len(made) >= len(seats):
+    """Put one player in the next open seat of a plain board: no trades, no
+    keepers. Returns the pick, or {} if full. The draft room goes through
+    picklist.enter, which knows about both."""
+    room = picklist.Room(season=int(season or config.season()), order=order, rounds=rounds,
+                         snake=snake, kind=kind)
+    try:
+        return picklist.enter(room, player)
+    except picklist.Refused:
         return {}
-    seat = seats[len(made)]
-    pick = {"round": seat["round"], "pick": seat["pick"], "owner_id": seat["owner_id"],
-            "player_id": str(player["id"]), "name": player["name"],
-            "position": player.get("position", ""), "team": player.get("team", "")}
-    save(kind, made + [pick], season)
-    return pick
 
-
-def undo(kind: str, season: int = None) -> dict:
-    """Take the last pick back. Somebody will say the wrong name."""
-    made = load(kind, season)
-    if not made:
-        return {}
-    last = made[-1]
-    save(kind, made[:-1], season)
-    return last
 
 def recorded(season: int = None) -> int:
     return sum(len(load(k, season)) for k in (ROOKIE, VETERAN))
@@ -129,12 +112,7 @@ def parse(text: str, order: List[str], rounds: int, snake: bool = True,
     carries its own round and pick number.
     """
     players = players if players is not None else _player_index()
-    n = len(order)
-    seats = []
-    for rnd in range(1, rounds + 1):
-        row = list(order) if (not snake or rnd % 2 == 1) else list(reversed(order))
-        for i, owner in enumerate(row):
-            seats.append({"round": rnd, "pick": i + 1, "owner_id": owner})
+    seats = board_seats(order, rounds, snake)
 
     picks: List[dict] = []
     problems: List[str] = []
@@ -210,11 +188,15 @@ def _player_index() -> Dict[str, dict]:
 # --------------------------------------------------------------------------
 
 def rosters(season: int = None) -> Dict[str, List[str]]:
-    """owner_id -> player ids, from whichever draft results exist locally.
+    """owner_id -> player ids, from whichever draft results exist locally: the
+    keepers who cost a pick in it, then the picks.
 
     Only consulted when Sleeper has nothing. See the module docstring.
     """
     out: Dict[str, List[str]] = {}
+    for owner, entries in storage.slips(storage.load(season)).items():
+        if entries:
+            out[owner] = [str(e["player_id"]) for e in entries]
     for kind in (ROOKIE, VETERAN):
         for p in load(kind, season):
             out.setdefault(str(p["owner_id"]), []).append(str(p["player_id"]))

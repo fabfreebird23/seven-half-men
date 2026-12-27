@@ -179,6 +179,26 @@ veteran draft has never had an order set on it, so the board was falling all the
 way back to config order and quietly showing the wrong eight names. Sleeper still
 wins if it ever carries a real one; until then this is the answer.
 
+**From 2027 the room runs the one draft.** `halfmen/picklist.py` is the only thing
+that works out a board: every pick with whose slot it is, who holds it now, and
+the keeper who spent it or the player taken with it. The clock, who is next, the
+counts, the grid, the team lists and the players nobody can draft all read it.
+
+- Keepers' picks are spent before the draft starts and are skipped. If a manager
+  holds two picks in the round, his own goes before one he traded for.
+- Traded picks come off Sleeper and are re-read every two minutes.
+- Kept players and anybody staying on taxi cannot be drafted, by name or by voice.
+- **The order is `drafts.draft_slots` in config**, by year. Until all eight
+  managers are in it the room says the order is not set and takes no picks; from
+  then on the 2027 board is what the page opens on. `?y=2026` and `?y=2027` pick one.
+- A pick is checked against the saved board, not the one on your screen, so two
+  phones cannot fill the same seat or draft the same player.
+
+**A keeper slip belongs to the draft it spends picks in**, like the lottery and
+the picks themselves: the slips for the 2027 draft go in `keepers_2027.json`,
+whatever `league.season` says when they are filed. Nothing in the app files one
+yet.
+
 **Voice.** Hold the button or hold `V`, say the name, and the pick is entered.
 The browser only captures audio: the transcript comes back through the URL and
 `halfmen/voice.py` does the matching, so the part that can get a pick wrong is
@@ -349,6 +369,7 @@ halfmen/
   taxilog.py           the daily look at every taxi squad
   draftboard.py        pick ownership, the grid, draft capital
   history.py           draft history and the keeper ledger, season by season
+  picklist.py          the draft board: owners, keepers, who is on the clock
   storage.py           submitted slips (JSON per season, atomic writes)
   adp_board.py         consensus ADP -> a round in an 8-team draft
   rulebook.py          the league rulebook, rendered on the Rules page

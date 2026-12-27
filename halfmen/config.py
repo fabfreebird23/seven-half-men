@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import yaml
 
@@ -104,8 +104,9 @@ def veteran_rounds(yr: int = None) -> int:
     """Rounds in `yr`'s main draft. From the consolidated year on there is only
     one draft, and it is the 16-round board."""
     d = drafts()
+    yr = int(yr or season())
     cf = consolidated_from()
-    if yr and cf and int(yr) >= cf:
+    if cf and yr >= cf:
         return int(d.get("consolidated_rounds") or 16)
     if is_first_season(yr):
         return int(d.get("veteran_rounds_first_season", d["veteran_rounds"]))
@@ -119,6 +120,13 @@ def veteran_slots() -> List[str]:
     order for that draft; this is the answer for as long as it does not.
     """
     return [str(x) for x in (drafts().get("veteran_slots") or [])]
+
+
+def draft_slots(yr: int) -> List[Optional[str]]:
+    """Who has each slot in `yr`'s one draft, None for a slot nobody has chosen.
+    The lottery only sets who chooses first, so this is empty until they do."""
+    got = (drafts().get("draft_slots") or {}).get(int(yr)) or []
+    return [str(x) if x else None for x in got]
 
 
 def rookie_rounds() -> int:

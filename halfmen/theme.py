@@ -243,7 +243,7 @@ table.dboard td.rh{ background:transparent; border:none; font-family:var(--f-dat
 .dcell .l{ font-family:var(--f-data); font-size:12px; color:var(--dim); }
 .dcell .n{ font-weight:650; font-size:12px; line-height:1.15; }
 .dcell .p{ font-family:var(--f-data); font-size:12px; color:var(--dim); }
-td.dnow{ background:var(--acc-soft); border-color:var(--acc); }
+table.dboard td.dnow{ background:var(--acc-soft); border-color:var(--acc); }
 td.dnow .l{ color:var(--acc); }
 td.dmine{ box-shadow:inset 3px 0 0 var(--acc2); }
 td.dhas{ border-left-width:3px; }
@@ -251,6 +251,28 @@ td.dhas.p-QB{ border-left-color:var(--qb); }
 td.dhas.p-RB{ border-left-color:var(--rb); }
 td.dhas.p-WR{ border-left-color:var(--wr); }
 td.dhas.p-TE{ border-left-color:var(--te); }
+/* the player picker is the page's main control, not a filter tucked to the right */
+[class*="st-key-room_search"] [data-testid="stSelectbox"]{ max-width:none; margin-left:0; }
+[class*="st-key-room_search"] input:focus-visible{ outline:none !important; }   /* the whole box lights up */
+/* a pick a keeper has spent, and one that has been traded */
+table.dboard td.dkept{ background:var(--card2); }
+.dcell .l b{ color:var(--warn); font-weight:600; }
+.dcell .l em{ font-style:normal; color:var(--acc2); }
+.yrs{ display:flex; gap:8px; margin-bottom:10px; }
+.yrs a{ text-decoration:none; min-height:32px; }
+.upnext{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:8px 0 10px; }
+.upnext .k{ font-size:12px; color:var(--dim); margin-right:2px; }
+.upnext .skip{ color:var(--dim); border-style:dashed; }
+.rteams{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
+.rteam{ border:1px solid var(--line); border-radius:10px; background:var(--card); padding:12px 14px; min-width:0; }
+.rteam.me{ box-shadow:inset 3px 0 0 var(--acc2); }
+.rteam > b{ display:block; font-family:var(--f-display); font-size:18px; line-height:1.1; }
+.rteam > span{ display:block; font-size:12px; color:var(--dim); margin-top:4px; }
+.rteam ul{ list-style:none; margin:8px 0 0; padding:0; }
+.rteam li{ font-size:13px; line-height:1.3; padding:4px 0; margin:0; border-top:1px solid var(--line);
+  display:flex; gap:8px; align-items:baseline; }
+.rteam li i{ font-style:normal; font-family:var(--f-data); font-size:12px; color:var(--dim); flex:0 0 36px; }
+.rteam li em{ font-style:normal; font-size:12px; color:var(--acc2); margin-left:auto; }
 .pos-QB{ color:var(--qb); } .pos-RB{ color:var(--rb); }
 .pos-WR{ color:var(--wr); } .pos-TE{ color:var(--te); }
 .poskey{ display:flex; gap:13px; flex-wrap:wrap; margin:8px 0 2px; }

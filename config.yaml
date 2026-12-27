@@ -105,6 +105,17 @@ drafts:
     - "1254567796231114752"   # 7  Devin Clifton
     - "979400432114102272"    # 8  Isiah Douglass
 
+  # The same thing for the one draft, by year. The lottery only decides who
+  # chooses first; each manager then takes a slot, and slot 1 picks 1.01. Write
+  # them here as they are chosen, with null for a slot still open:
+  #
+  #   draft_slots:
+  #     2027: ["<slot 1 owner id>", null, ...]
+  #
+  # The draft room says "order not set yet" and takes no picks until all eight
+  # managers are in. Do not change it once the draft has started.
+  draft_slots: {}
+
 roster:
   starters: [QB, RB, RB, WR, WR, TE, FLEX, FLEX, FLEX]
   flex_positions: [RB, WR, TE]

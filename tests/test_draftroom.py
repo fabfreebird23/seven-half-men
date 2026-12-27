@@ -233,7 +233,7 @@ def test_an_open_board_polls_and_a_finished_one_does_not():
     assert "(room_live if live_board else room_done)" in src, \
         "and the call site has to choose between them"
     # Both render the same thing, so a finished board is not a different screen.
-    assert src.count("room_body(kind, order, rounds, snake)") >= 2
+    assert src.count("    room_body(year)") == 2
 
 
 def test_the_poll_interval_stays_longer_than_the_read_cache():

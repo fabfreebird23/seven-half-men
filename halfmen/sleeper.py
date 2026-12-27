@@ -65,8 +65,10 @@ def get_rosters(league_id: str) -> List[Dict[str, Any]]:
     return _disk("rosters_%s" % league_id, 1800, lambda: _get("league/%s/rosters" % league_id))
 
 
-def get_traded_picks(league_id: str) -> List[Dict[str, Any]]:
-    return _disk("traded_%s" % league_id, 1800,
+def get_traded_picks(league_id: str, ttl: int = 1800) -> List[Dict[str, Any]]:
+    """`ttl` drops to a couple of minutes in an open draft room, where a pick can
+    change hands an hour before it is on the clock."""
+    return _disk("traded_%s" % league_id, ttl,
                  lambda: _get("league/%s/traded_picks" % league_id) or [])
 
 

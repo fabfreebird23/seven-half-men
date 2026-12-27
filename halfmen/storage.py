@@ -1,6 +1,9 @@
 """Where submitted keeper slips, the draw and any recorded picks live.
 
-One JSON blob per season. Deliberately boring: the slip is eight managers times
+One JSON blob per season. The season is the DRAFT's: the slip that spends 2027
+picks, the lottery that orders them and the picks themselves are all in 2027's
+file, whatever year the site is on when they are filed. Weekly things (covers,
+votes) go in the season being played. Deliberately boring: the slip is eight managers times
 five players once a year, so there is nothing to be gained from a database. The
 one thing that matters is that a slip, once locked, is a record - so writes are
 atomic and the previous file is kept as `.bak`.
@@ -64,13 +67,16 @@ def save(data: Dict[str, Any], season: int = None) -> None:
         remote.write(_remote_path(season), data, "league data: %d" % season)
 
 
-def mutate(fn, season: int = None) -> Dict[str, Any]:
+def mutate(fn, season: int = None, strict: bool = False) -> Dict[str, Any]:
     """Apply `fn` to the season blob without clobbering a concurrent write.
 
     The remote path re-reads inside its retry loop, so two people writing at the
     same moment merge instead of the second one winning. Falls back to a plain
     read-modify-write when there is no token, which is the local-dev case where
     there is only ever one writer anyway.
+
+    `strict` raises when the league data branch did not take the write, instead
+    of keeping it in this container, where the next read would not find it.
     """
     season = int(season or config.season())
     if remote.enabled():
@@ -80,14 +86,17 @@ def mutate(fn, season: int = None) -> Dict[str, Any]:
             config.DATA_DIR.mkdir(exist_ok=True)
             _path(season).write_text(json.dumps(got, indent=2, sort_keys=True))
             return got
+        if strict:
+            raise RuntimeError("the league data branch did not take the write")
     data = fn(load(season))
     save(data, season)
     return data
 
 
-def submit(owner_id: str, entries: List[Dict[str, Any]], season: int = None) -> Dict[str, Any]:
-    """`entries` is a list of {player_id, kind, round}. Rewrites the flat
-    `kept` / `rookie_kept` indexes that history.build reads."""
+def submit(owner_id: str, entries: List[Dict[str, Any]], season: int) -> Dict[str, Any]:
+    """`entries` is a list of {player_id, kind, round}, and `season` the year of
+    the draft whose picks they cost. Rewrites the flat `kept` / `rookie_kept`
+    indexes that history.build reads, against that same draft."""
     data = load(season)
     if data.get("locked"):
         raise RuntimeError("keepers for %s are locked" % data.get("season"))
@@ -114,11 +123,18 @@ def _reindex(data: Dict[str, Any]) -> None:
     data["rookie_kept"] = sorted(set(rookie))
 
 
-def entries_for(owner_id: str, season: int = None) -> List[Dict[str, Any]]:
-    return ((load(season).get("teams") or {}).get(str(owner_id)) or {}).get("entries") or []
+def slips(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
+    """owner -> slip entries, for every team that has filed one. A team that
+    filed and kept nobody is in here with an empty list."""
+    return {str(o): list((t or {}).get("entries") or [])
+            for o, t in (data.get("teams") or {}).items()}
 
 
-def lock(season: int = None) -> None:
+def entries_for(owner_id: str, season: int) -> List[Dict[str, Any]]:
+    return slips(load(season)).get(str(owner_id)) or []
+
+
+def lock(season: int) -> None:
     data = load(season)
     data["locked"] = True
     save(data, season)

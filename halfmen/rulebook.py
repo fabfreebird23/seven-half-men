@@ -42,7 +42,7 @@ def sections() -> List[tuple]:
     lg = config.league()
     rs = config.roster()
     vet = int(config.drafts()["veteran_rounds"])
-    vet1 = config.veteran_rounds()
+    vet1 = config.veteran_rounds(int(lg["first_season"]))
     rook = config.rookie_rounds()
     last = config.keeper_rounds()      # of the draft keepers are paid for in
     total = int(kr["total"])

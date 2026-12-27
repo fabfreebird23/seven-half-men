@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence
 
-from . import config, sleeper
+from . import config, picklist, sleeper, taxi
 
 
 @dataclass
@@ -21,17 +21,18 @@ class Cell:
     pick_label: str
     kind: str = "open"        # open | traded | keeper | rookie | franchise
     player: str = ""
-    note: str = ""
     held_by: str = ""         # who has the pick now
 
 
-def pick_owners(league_id: str = None, season: int = None) -> Dict[tuple, str]:
+def pick_owners(league_id: str = None, season: int = None, **fresh) -> Dict[tuple, str]:
     """(round, original owner) -> who holds that pick in `season`'s draft.
 
     Starts from everybody holding their own, then applies Sleeper's traded-pick
     list. Sleeper keeps ONE entry per pick however often it moves, so the team
     it came from is `roster_id`. `previous_owner_id` is only the last seller,
     who on a pick that has moved twice never had one of his own to lose.
+
+    `ttl` is passed on to Sleeper's traded picks, for a draft in progress.
     """
     league_id = league_id or config.league_id()
     season = int(season or config.season())
@@ -40,7 +41,7 @@ def pick_owners(league_id: str = None, season: int = None) -> Dict[tuple, str]:
     roster_owner = {int(r["roster_id"]): str(r.get("owner_id") or "")
                     for r in sleeper.get_rosters(league_id)}
     out = {(rnd, o): o for o in roster_owner.values() if o for rnd in range(1, rounds + 1)}
-    for tp in sleeper.get_traded_picks(league_id) or []:
+    for tp in sleeper.get_traded_picks(league_id, **fresh) or []:
         if int(tp.get("season") or 0) != season:
             continue
         key = (int(tp.get("round") or 0), roster_owner.get(int(tp.get("roster_id") or 0)))
@@ -92,44 +93,54 @@ def grid(order: Sequence[str], *, season: int = None,
     he traded for, which is where a second keeper in the same round goes.
     """
     season = int(season or config.season())
-    rounds = config.veteran_rounds(season)
-    held = pick_owners(league_id, season)
-
-    board: List[List[Cell]] = []
-    for rnd in range(1, rounds + 1):
-        row: List[Cell] = []
-        for i, owner in enumerate(order):
-            pick = i + 1 if rnd % 2 else len(order) - i
-            now = held.get((rnd, owner), owner)
-            row.append(Cell(round=rnd, slot=i + 1, owner_id=owner, held_by=now,
-                            pick_label="%d.%02d" % (rnd, pick),
-                            kind="open" if now == owner else "traded"))
-        for owner in order:
-            due = [k for k in (keepers or {}).get(owner, []) if int(k.get("round") or 0) == rnd]
-            free = sorted((c for c in row if c.held_by == owner), key=lambda c: c.owner_id != owner)
-            for k, cell in zip(due, free):
-                cell.kind = k.get("kind") or "keeper"
-                cell.player = k.get("name") or ""
-                cell.note = k.get("note") or ""
-        board.append(row)
-    return board
+    b = picklist.build(order, config.veteran_rounds(season), owners=pick_owners(league_id, season),
+                       keepers=keepers)
+    out: List[List[Cell]] = []
+    for rnd in range(1, b.rounds + 1):
+        row = []
+        for owner in b.order:
+            p = b.cell(rnd, owner)
+            row.append(Cell(round=rnd, slot=p.slot, owner_id=owner, held_by=p.owner_id,
+                            pick_label=p.label, player=p.keeper["name"] if p.keeper else "",
+                            kind=p.keeper["kind"] if p.keeper else "traded" if p.traded else "open"))
+        out.append(row)
+    return out
 
 
 def capital(order: Sequence[str], keepers: Dict[str, List[dict]] = None,
             season: int = None, league_id: str = None) -> List[dict]:
-    """Per-team summary: how many live picks are actually left."""
+    """Per-team summary: how many live picks are actually left, and which rounds
+    the keepers took."""
     season = int(season or config.season())
-    rounds = config.veteran_rounds(season)
-    keepers = keepers or {}
-    owned = owned_rounds(league_id, season)
+    b = picklist.build(order, config.veteran_rounds(season), owners=pick_owners(league_id, season),
+                       keepers=keepers)
     out = []
-    for owner in order:
-        held = sum(max(0, c) for c in owned.get(owner, Counter()).values())
-        eaten = len(keepers.get(owner, []))
-        out.append({"owner_id": owner, "rounds": rounds, "held": held,
-                    "eaten": eaten, "live": max(0, held - eaten),
+    for owner in b.order:
+        mine = b.of(owner)
+        eaten = Counter(p.round for p in mine if p.keeper)
+        out.append({"owner_id": owner, "rounds": b.rounds, "held": len(mine),
+                    "eaten": sum(eaten.values()), "eaten_rounds": eaten,
+                    "live": len(mine) - sum(eaten.values()),
                     "rookie_picks": 0 if config.one_draft(season) else config.rookie_rounds()})
     return out
+
+
+def taxi_squads(league_id: str, season: int, hist) -> Dict[str, List[str]]:
+    """owner -> the players on taxi through `season`'s draft. They carry over, so
+    they cost no pick and nobody can draft them."""
+    return {str(r["owner_id"]): taxi.staying(r.get("taxi"), hist, int(season) - 1)
+            for r in sleeper.get_rosters(league_id) or [] if r.get("owner_id")}
+
+
+def room(season: int, *, owners: Dict[tuple, str], taxi: Dict[str, List[str]],
+         name=str) -> picklist.Room:
+    """The one consolidated draft of `season`, ready once every slot is chosen."""
+    order = config.draft_slots(season)
+    ready = sorted(o or "" for o in order) == sorted(config.managers())
+    return picklist.Room(season=int(season), order=order if ready else list(config.managers()),
+                         ready=ready, rounds=config.veteran_rounds(season),
+                         snake=bool(config.drafts().get("snake", True)),
+                         owners=owners, taxi=taxi, name=name)
 
 
 def rookie_grid(order: Sequence[str], season: int = None) -> List[List[Cell]]:
