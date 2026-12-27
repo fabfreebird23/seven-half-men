@@ -240,7 +240,16 @@ rules:
     # spots, so the board starts empty and 14 rounds fills it exactly. Do it
     # afterwards and every team is 16 deep on a 14-man roster mid-draft.
     auto_stash_before_veteran_draft: true
-    tradeable: true           # stays on taxi for the new team if they have a slot
+    # What matters is where he was when he was traded. On taxi, he keeps his
+    # rookie status: free on the new team's taxi if they have a slot, his two
+    # years carried over, and otherwise promoted, so he can take one of their
+    # rookie keeper slots. Off an active roster, the status ends. Decided
+    # 2026-12-27.
+    tradeable: true
+    # Sleeper keeps no record of taxi moves. A traded player who is on taxi now
+    # is taken as proof; one his new team has promoted is not, and reads as a
+    # regular keeper until his Sleeper player id is listed here.
+    traded_on_taxi: []
 
   faab:
     budget: 100

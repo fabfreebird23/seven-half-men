@@ -78,6 +78,24 @@ def price_for(pid: str, *, hist, pmap: dict, owner: str = None,
     return p
 
 
+def after_trade(pid: str, *, on_taxi: bool, room: bool, hist, pmap: dict,
+                owned: Counter = None) -> Optional[engine.Price]:
+    """What a rookie costs the team that trades for him. What decides it is where
+    he was when he was traded.
+
+    On taxi he keeps his rookie status: free if the new team has a spot for him,
+    and a rookie keeper if not, because that counts as a promotion. Off the
+    active roster the status ends, and he is a regular keeper at the price he
+    already carried. Landed on the picks his new team holds.
+    """
+    if on_taxi and room:
+        return price_for(pid, hist=hist, pmap=pmap, stays_on_taxi=True)
+    p = price_for(pid, hist=hist, pmap=pmap, slot=0 if on_taxi else None)
+    if p and owned is not None:
+        engine.allocate([p], owned)
+    return p
+
+
 def _plausible_slip(priced: List["engine.Price"], slot_of: Dict[str, int],
                     kr: dict, by_value: bool = False) -> List["engine.Price"]:
     """The players a manager would actually put on next year's slip.

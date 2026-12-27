@@ -120,6 +120,15 @@ def staying(pids, hist, season: int = None) -> List[str]:
     return out[:int(rules["slots"])]
 
 
+def placed(gets, squad, gives=()) -> List[str]:
+    """Which of the taxi players a team is trading for can go onto its own
+    squad: as many as it has spots, counting any it sends the other way. The
+    rest count as promoted."""
+    sent = {str(p) for p in gives}
+    room = int(config.taxi_rules()["slots"]) - sum(1 for p in squad or [] if str(p) not in sent)
+    return [str(p) for p in gets][:max(0, room)]
+
+
 def keeps_rookie_status(pod_year: int) -> bool:
     """Does promoting this player off taxi cost him the rookie-keeper tag?
 

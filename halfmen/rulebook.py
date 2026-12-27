@@ -236,7 +236,7 @@ def sections() -> List[tuple]:
    % (last, last - 1, int(lg["season"]) + 1),
    "<b>No three-year clock.</b> You keep them for their whole career.",
    "You must have <b>drafted</b> him in his actual NFL rookie season and held him the entire "
-   "time. Trade him and the status is gone forever.",
+   "time. Trade him off your active roster and the status is gone forever.",
  ]),
  ("p", "The rookie draft is %d rounds — %d picks. A fantasy-relevant NFL class is closer to "
        "thirty, so every year a dozen-plus real rookies reach the veteran draft or the waiver "
@@ -251,7 +251,8 @@ def sections() -> List[tuple]:
    ["Drafted, dropped, then claimed",
     "<b>No</b> — a drop ends it for everyone, including whoever drafted him. He is a normal "
     "keeper at the price he already carried"],
-   ["Traded to you", "<b>No</b> — the status dies on a trade, for both of you"],
+   ["Traded to you off an active roster", "<b>No</b> — the status dies on a trade, for both of you"],
+   ["Traded to you while on taxi", "<b>Yes</b> — on your taxi or brought up"],
    ["Drafted by you, stashed on taxi, then promoted",
     "<b>Yes</b> — a taxi stint is still holding him, so the chain is unbroken"],
  ]),
@@ -315,8 +316,10 @@ def sections() -> List[tuple]:
    "or year two and he is still a rookie keeper: last-round price, no three-year clock. He just "
    "stops being free and starts costing one of your %d rookie keeper slots." % int(kr["rookie"]),
    "No adding to taxi mid-season.",
-   "You can trade taxi players. They stay on taxi for the new team <em>if</em> that team has a "
-   "slot free.",
+   "You can trade taxi players. A player who is on taxi when he is traded <b>keeps his rookie "
+   "status</b>. He stays on taxi for the new team <em>if</em> that team has a slot free, and his "
+   "two years carry over; otherwise he counts as promoted and can take one of its rookie keeper "
+   "slots. Decided 27 December 2026.",
  ]),
  ("note", "<b>The squeeze.</b> Hold last year's stash a second season and this year's rookie "
           "picks have nowhere to land. Two slots, two-year clocks and %d rookie picks a year do "

@@ -45,6 +45,9 @@ class History:
     # Rookies who have left the roster that drafted them: pid -> "trade", or
     # "drop" once they have been back through the pool. See _mark_departures.
     rookie_left: Dict[str, str] = field(default_factory=dict)
+    # Traded while on a taxi squad, which is the one trade that does not end the
+    # designation. See _mark_taxi_trades for what counts as proof.
+    traded_on_taxi: Set[str] = field(default_factory=set)
 
     # ---------------------------------------------------------------- queries
     def latest(self, pid: str) -> Optional[PlayerSeason]:
@@ -114,13 +117,17 @@ class History:
         year one or year two, leaves the designation intact. He simply stops
         being free and starts costing a rookie keeper slot.
 
-        Leaving the roster is the factor. A drop or a trade ends it for
-        everybody, the manager who drafted him included: the rulebook asks for
+        Leaving the roster is the factor, with one exception: a player who was on
+        taxi when he was traded keeps it, and coming off taxi for the new team is
+        an ordinary promotion. Otherwise a drop or a trade ends it for everybody, the manager who drafted him included: the rulebook asks for
         him to have been held the ENTIRE time, so re-claiming your own cut does
         not bring it back. He is a regular keeper from there, at the price he
         already carried.
         """
-        if pid in self.ever_regular_keeper or pid in self.rookie_left:
+        if pid in self.ever_regular_keeper:
+            return False
+        left = self.rookie_left.get(pid)
+        if left and not (left == "trade" and pid in self.traded_on_taxi):
             return False
         return pid in self.drafted_as_rookie
 
@@ -239,10 +246,35 @@ def _mark_departures(hist: History, league_id: str, drafted_at: Dict[str, int]) 
                     continue
                 if int(t.get("created") or 0) < drafted_at.get(pid, 0):
                     continue
+                # Every trade has to earn it again: he may have been promoted since.
+                hist.traded_on_taxi.discard(pid)
                 if t.get("type") != "trade":
                     hist.rookie_left[pid] = "drop"
                 else:
                     hist.rookie_left.setdefault(pid, "trade")
+
+
+def _mark_taxi_trades(hist: History, league_id: str) -> None:
+    """Which traded rookies were on a taxi squad when they were traded.
+
+    Sleeper does not say: its transaction log has no taxi moves, and its weekly
+    rosters list taxi players without marking them. Being on taxi NOW does prove
+    it, because nobody is added mid-season and promotion is permanent. So does a
+    rookie slot in a season since the trade, which build() has already marked.
+
+    Neither covers a player promoted by his new team before his first slip. He
+    reads as a regular keeper until `rules.taxi.traded_on_taxi` in config names
+    him, which errs against the exception rather than handing it out unproven.
+    """
+    traded = {p for p, how in hist.rookie_left.items() if how == "trade"}
+    if not traded:
+        return
+    hist.traded_on_taxi |= traded & {str(p) for p in config.taxi_rules().get("traded_on_taxi") or []}
+    try:
+        rosters = sleeper.get_rosters(league_id) or []
+    except Exception:
+        return
+    hist.traded_on_taxi |= traded & {str(p) for r in rosters for p in (r.get("taxi") or [])}
 
 
 def build(league_id: str = None) -> History:
@@ -282,6 +314,9 @@ def build(league_id: str = None) -> History:
         ledger = storage.load(season)          # our own submitted keepers
         kept = set(ledger.get("kept", []))
         rookie_kept = set(ledger.get("rookie_kept", []))
+        # Traded in an earlier season and in a rookie slot in this one.
+        hist.traded_on_taxi |= {str(p) for p in rookie_kept} & {
+            p for p, how in hist.rookie_left.items() if how == "trade"}
 
         # Only the drafts the rulebook says are real. Five exist on Sleeper
         # for 2026 and two are junk - the never-started veteran board and the
@@ -319,6 +354,7 @@ def build(league_id: str = None) -> History:
 
         _mark_departures(hist, link["league_id"], drafted_at)
 
+    _mark_taxi_trades(hist, league_id)
     return hist
 
 

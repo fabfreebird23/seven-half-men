@@ -69,6 +69,10 @@ the last-round price and the no-clock and simply starts costing a rookie keeper
 slot instead of nothing. That makes a stash a free two-year option on a rookie
 keeper rather than a gamble, and means a team can carry four cheap young players
 at once (two on taxi, two kept) with every regular slot still free.
+A player who is on taxi when he is traded keeps his rookie status and his years, on
+the new team's taxi or brought up; a trade off the active roster ends it (decided
+2026-12-27). Sleeper does not log taxi moves, so once he has been promoted
+`taxi.traded_on_taxi` has to name him.
 `taxi.promotion_keeps_rookie_status` in config flips to `second_year_only` if the
 league ever wants an early promotion to forfeit it.
 

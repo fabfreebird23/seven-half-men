@@ -546,7 +546,8 @@ RULES_LEDGER = [
                         "same round only if you own two picks in it. The price travels with the player on a "
                         "trade — an R7 keeper is an R7 again for an owner who has their R7."),
     ("Taxi", "Two slots, two-year clocks, any rookie you drafted. Declared before the first "
-             "kickoff and locked after it. Never startable. Promotion is permanent."),
+             "kickoff and locked after it. Never startable. Promotion is permanent. Traded while on "
+             "taxi, he keeps his rookie status and his years with the new team."),
     ("The pot", "FAAB you SPEND comes due. The first $%d goes to the Chase-bracket winner and "
                 "everything above it is split between the top three and him." % pot.cap_amount()[0]),
     ("The lottery", "One drum from %d, on final standing: playoff teams by finish, Chase teams "
@@ -6163,13 +6164,25 @@ def _tb_assets(oid: str, rosters: dict) -> dict:
     return {"picks": _tb_my_picks(oid), "spare": spare, "faab": int(left or 0), "slot": False}
 
 
+def _taxi_now() -> dict:
+    """owner -> who is on his taxi squad today."""
+    try:
+        return valueboard.on_taxi(LG)
+    except Exception:          # noqa: BLE001
+        return {}
+
+
 def _tb_value_chip(pid: str) -> str:
     """The round he can be kept in next year, for whoever gets him."""
     r = next((x for x in value_rows() if str(x.get("player_id")) == str(pid)), None)
+    if r and r["kind"] == "rookie" and not any(str(pid) in t for t in _taxi_now().values()):
+        p = valueboard.after_trade(str(pid), on_taxi=False, room=False, hist=page_history(), pmap=players_map())
+        return (f' <span class="kv" title="A trade off the active roster ends his rookie status, so he is a '
+                f'regular keeper at this round">{SEASON + 1} R{p.final_round}</span>')
     if r and r.get("eligible") and r.get("cost"):
         return f' <span class="kv" title="Keepable in {SEASON + 1} at this round">{SEASON + 1} R{r["cost"]}</span>'
     if r and r["kind"] == "taxi":
-        return f' <span class="kv" title="Can stay on taxi in {SEASON + 1} if you have a spot free">{SEASON + 1} taxi</span>'
+        return f' <span class="kv" title="Free on your taxi if you have a spot, with his two years carried over. Off it he is a rookie keeper">{SEASON + 1} taxi</span>'
     return f' <span class="kv neg" title="No {SEASON + 1} keeper price">Rental</span>'
 
 
@@ -6473,15 +6486,33 @@ def render_trade_analyzer() -> None:
         keep = max(0, r.get("surplus") or 0) if r.get("eligible") else 0
         return talent, keep, r
 
+    squads = _taxi_now()
+
     def receives(o_from):
         sd = sides[o_from]
+        o_to = b if o_from == a else a
         lines, total = [], 0.0
+        riding = [p for p in sd["players"] if p in squads.get(o_from, [])]
+        settled = taxi.placed(riding, squads.get(o_to), sides[o_to]["players"])
         for pid in sd["players"]:
             t, k, r = worth(pid)
-            total += t + k
             price = ("keeps at R%d" % r["cost"]) if r.get("cost") and r.get("eligible") else (
-                "stays on taxi if they have a spot" if r.get("kind") == "taxi" else
                 "can't be kept" if r else "price unknown")
+            if r.get("kind") in ("taxi", "rookie"):
+                # Free only if he has a taxi year left as well as a spot.
+                p = valueboard.after_trade(pid, on_taxi=pid in riding, hist=page_history(), pmap=pmap,
+                                           room=pid in settled and r["kind"] == "taxi", owned=owned[nxt].get(o_to))
+                k = max(0, p.surplus or 0) if p.eligible else 0
+                if p.kind == "taxi":
+                    price = "stays on taxi, year %d of %d in %d" % (
+                        taxi.year_of(pid, page_history(), nxt), int(config.taxi_rules()["years"]), nxt)
+                elif not p.final_round:
+                    price = "can't be kept"
+                elif p.kind == "rookie":
+                    price = "%srookie keeper at R%d" % ("" if pid in settled else "no taxi spot free, ", p.final_round)
+                else:
+                    price = "rookie status ends, keeps at R%d" % p.final_round
+            total += t + k
             lines.append((sd["po"][pid], t + k, "%s &middot; %d now + %d contract" % (price, round(t), round(k))))
         for key in sd["picks"]:
             y, rnd, _k = (int(x) for x in key.split("|"))

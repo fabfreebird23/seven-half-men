@@ -49,6 +49,7 @@ def league(monkeypatch):
     monkeypatch.setattr(s, "get_drafts", lambda lid: list(DRAFTS))
     monkeypatch.setattr(s, "get_draft_picks", lambda did, ttl=900: PICKS[did])
     monkeypatch.setattr(s, "get_players", lambda: PLAYERS)
+    monkeypatch.setattr(s, "get_rosters", lambda lid: [])
     monkeypatch.setattr(history.storage, "load", lambda season: {})
     monkeypatch.setattr(history.local_picks, "draft_rows", lambda: [])
 
@@ -96,7 +97,7 @@ def test_reclaiming_your_own_cut_does_not_restore_it(league):
     assert not h.is_rookie_keeper_eligible("love")
 
 
-def test_a_trade_ends_the_designation_but_not_a_taxi_stay(league):
+def test_a_trade_off_the_active_roster_ends_the_designation_but_not_a_taxi_stay(league):
     h = league(move("trade", 9000, adds={"love": 1}, drops={"love": 6}))
     assert not h.is_rookie_keeper_eligible("love")
     assert h.is_taxi_eligible("love"), "taxi players are tradeable and stay on taxi"
