@@ -306,6 +306,12 @@ rules:
     # The rookie drum, the no-sweep rule and the per-drum lock-out retire with
     # the rookie draft. What is left is one guardrail: no first choice two
     # years running.
+    #
+    # 7th AND 8TH ARE NOT PLAYED FOR. The two teams that lose in Chase round 1
+    # finish in regular-season order (wins, then points for), and the game
+    # between them in weeks 16-17 does not count: neither can win anything and
+    # the loser would get more balls, so both would want to lose it. Decided
+    # 2026-12-27. The code is playoff_home.last_two.
     single_drum_from: 2027
     basis: final
     # 2026's orders were drawn flat at random (there were no standings), so

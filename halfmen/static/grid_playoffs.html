@@ -664,7 +664,8 @@ function gameCard(el){
         h += `<div class="tm${S[n].me ? ' me' : ''}">${img(n)}<div><b>${n} · ${S[n].name}${S[n].me ? ' (you)' : ''}</b><small>${S[n].team ? S[n].team + ' · ' : ''}${S[n].rec}</small>${legs ? `<small class="lgs">${legs}</small>` : ''}</div><div class="s${lead ? ' lead' : ''}">${s}</div></div>`; });
       h += `<div class="pj">${g.pj}</div>`; }
     else if (g.from && g.from.length){ h += `<div class="pr">` + g.from.map(gr => `<span class="gp">${gr.map(n => img(n)).join('')}<i>${groupTxt(gr)}</i></span>`).join('') + `</div>`; }
-    h += `<div class="pf"><span>WIN</span>${g.plays}</div>` + (g.note ? `<div class="pf"><span class="lo">LOSE</span>${g.note}</div>` : '');
+    if (g.flat) h += `<div class="pf">${g.flat}</div>`;
+    else h += `<div class="pf"><span>WIN</span>${g.plays}</div>` + (g.note ? `<div class="pf"><span class="lo">LOSE</span>${g.note}</div>` : '');
     el.innerHTML = h; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     el.querySelector('.x').onclick = () => el.classList.remove('show'); };
 }

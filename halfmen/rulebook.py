@@ -439,9 +439,14 @@ def sections() -> List[tuple]:
  ("p", "The drum runs on <b>final standing</b>, worst first. The four playoff teams hold balls by "
        "where they finish; the four teams that miss hold balls by where they finish the "
        "<b>Chase</b>. The champion always holds the fewest, whatever his record."),
+ ("note", "<b>7th and 8th go by the regular season.</b> The two teams that lose in the first round "
+          "of the Chase are playing for nothing, and the loser of a game between them would get "
+          "more balls, so both would want to lose it. That game does not count: the better "
+          "regular-season record is 7th and the worse is 8th, with points for breaking a tie. "
+          "Decided 27 December 2026."),
  ("table", ["Finish", "Balls"], _ball_rows()),
  ("p", "That is the trade the Chase offers. Win it and you take the pot &mdash; up to $%d &mdash; "
-       "and drop to the fewest balls of the four; lose out and you keep the most. Weeks %s stop "
+       "and drop to the fewest balls of the four; finish last and you hold the most. Weeks %s stop "
        "being a lap of honour, and nobody has a reason to lose them on purpose: the balls you give "
        "up winning are worth less than the money." % (
         _cap(), ", ".join(str(w) for w in lg["chase_weeks"]))),
@@ -463,7 +468,7 @@ def sections() -> List[tuple]:
  ]),
  ("note", "<b>2026 ran two drums</b> &mdash; a rookie drum on record and a veteran drum on final "
           "standing, with a no-sweep rule between them &mdash; because it had two drafts. Both "
-          "retired with the rookie draft. The one drum is the old veteran drum, unchanged."),
+          "retired with the rookie draft. The one drum is the old veteran drum, with 7th and 8th now set by the regular season."),
 ]),
 
 ("calendar", "The offseason, in order", "What happens when.", [
@@ -519,8 +524,8 @@ def _ball_rows():
         place = n - i                      # weights[0] belongs to last place
         if place > cut:
             chase_place = place - cut      # 1 = won the Chase
-            names.append(["Chase: " + {1: "won it", 2: "runner-up", 3: "third"}.get(
-                chase_place, "lost out"), "<b>%d</b>" % w[i]])
+            names.append(["Chase: " + {1: "won it", 2: "runner-up", 3: "lost in round 1, better regular season"}.get(
+                chase_place, "lost in round 1, worse regular season"), "<b>%d</b>" % w[i]])
         else:
             names.append([{1: "Champion", 2: "Runner-up", 3: "Third", 4: "Fourth"}.get(place, "%d" % place),
                           "<b>%d</b>" % w[i]])

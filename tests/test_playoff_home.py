@@ -252,3 +252,121 @@ def test_bracket_state_preview_of_the_finals_plays_round_one_at_projection(monke
     assert g["title"]["state"] == "future"
     # without `played` the same week is not a preview
     assert not ph.bracket_state("L", 2026, 14, [f"s{i}" for i in range(1, 9)], n_sims=50, played=14)["preview"]
+
+
+# ------------------------------------------------ the 7th-place game does not count
+OWN = {i: f"s{i}" for i in range(1, 9)}
+TABLE = [f"s{i}" for i in range(1, 9)]
+
+
+def _sleeper_bracket(l1=None, l2=None, p1=None, p3=None, teams=(5, 8, 6, 7)):
+    """Sleeper's rows for one bracket. l1 / l2: the losers of round 1.
+    p1 / p3: (winner, loser) of the final and of the placing game."""
+    a, b, c, d = teams
+    w1, w2 = (b if l1 == a else a) if l1 else None, (d if l2 == c else c) if l2 else None
+    return [{"m": 1, "r": 1, "t1": a, "t2": b, "w": w1, "l": l1}, {"m": 2, "r": 1, "t1": c, "t2": d, "w": w2, "l": l2},
+            {"m": 3, "r": 2, "p": 1, "t1": w1, "t2": w2, "t1_from": {"w": 1}, "t2_from": {"w": 2},
+             "w": p1 and p1[0], "l": p1 and p1[1]},
+            {"m": 4, "r": 2, "p": 3, "t1": l1, "t2": l2, "t1_from": {"l": 1}, "t2_from": {"l": 2},
+             "w": p3 and p3[0], "l": p3 and p3[1]}]
+
+
+def test_seventh_and_eighth_are_settled_by_the_table_once_round_one_is():
+    """2026: 8 lost to 5 and 6 lost to 7. Settled before anybody plays week 16."""
+    assert ph.final_places([], _sleeper_bracket(l1=8, l2=6), OWN, TABLE, 4) == {"s6": 7, "s8": 8}
+    assert ph.final_places([], _sleeper_bracket(l1=8), OWN, TABLE, 4) == {}, "one loser is not a pair"
+
+
+def test_an_upset_in_the_seventh_place_game_moves_nothing():
+    for result in ((6, 8), (8, 6)):
+        assert ph.final_places([], _sleeper_bracket(l1=8, l2=6, p3=result), OWN, TABLE, 4) == {"s6": 7, "s8": 8}
+
+
+def test_the_losers_are_read_from_round_one_when_sleeper_has_not_moved_them():
+    lb = _sleeper_bracket(l1=5, l2=7)
+    lb[3]["t1"] = lb[3]["t2"] = None
+    assert ph.final_places([], lb, OWN, TABLE, 4) == {"s5": 7, "s7": 8}
+
+
+def test_every_other_game_still_counts_on_the_field():
+    wb = _sleeper_bracket(l1=1, l2=3, p1=(4, 2), p3=(3, 1), teams=(1, 4, 2, 3))
+    lb = _sleeper_bracket(l1=8, l2=6, p1=(7, 5), p3=(8, 6))
+    assert ph.final_places(wb, lb, OWN, TABLE, 4) == {
+        "s4": 1, "s2": 2, "s3": 3, "s1": 4, "s7": 5, "s5": 6, "s6": 7, "s8": 8}
+
+
+def test_tied_records_go_to_points_for(monkeypatch):
+    """The order is season.standings(): wins, then points for."""
+    from halfmen import season
+    rosters = [{"roster_id": i, "owner_id": f"t{i}", "settings": {"wins": 8, "losses": 18, "fpts": pf}}
+               for i, pf in ((1, 1528), (2, 1641))]
+    monkeypatch.setattr(season.sleeper, "get_rosters", lambda lid: rosters)
+    order = [r["owner_id"] for r in season.standings("x")]
+    assert ph.last_two("t1", "t2", {o: i for i, o in enumerate(order)}) == ("t2", "t1")
+
+
+def _balls(settled):
+    from halfmen import lottery
+    rank = ph.drum_places(TABLE, settled, 4)
+    champ = next((o for o, p in settled.items() if p == 1), None)
+    seats = lottery.build_single([{"owner_id": o, "wins": 0, "final_rank": rank[o], "champion": o == champ}
+                                  for o in TABLE])
+    assert sum(s.weight for s in seats) == 100
+    return {s.owner_id: s.weight for s in seats}
+
+
+def test_the_drum_gives_the_two_losers_24_and_21():
+    # nothing settled: the table as it stands
+    assert _balls({}) == dict(zip(TABLE, [2, 3, 7, 10, 15, 18, 21, 24]))
+    # 6 and 8 out: 7 is alive, so 7 moves up to 6th's balls and 6 down to 7th's
+    assert _balls({"s6": 7, "s8": 8}) == dict(zip(TABLE, [2, 3, 7, 10, 15, 21, 18, 24]))
+    # both favourites out: nobody shares a place with a team that is still playing
+    assert _balls({"s5": 7, "s6": 8}) == dict(zip(TABLE, [2, 3, 7, 10, 21, 24, 15, 18]))
+
+
+def test_the_champion_floor_is_untouched():
+    done = {"s4": 1, "s2": 2, "s3": 3, "s1": 4, "s7": 5, "s5": 6, "s6": 7, "s8": 8}
+    assert _balls(done) == {"s4": 2, "s2": 3, "s3": 7, "s1": 10, "s7": 15, "s5": 18, "s6": 21, "s8": 24}
+
+
+def test_before_round_one_is_decided_the_table_orders_each_losing_pair(monkeypatch):
+    _fake_league(monkeypatch, {})
+    st = ph.bracket_state("L", 2026, 14, TABLE, n_sims=3000)
+    place = st["place"]
+    assert place["s8"][7] == 0 and place["s5"][8] == 0       # last seed is never 7th, first never 8th
+    assert place["s6"][7] > 0 and place["s6"][8] > 0 or place["s7"][7] > 0 and place["s7"][8] > 0
+    for p in range(1, 9):
+        assert abs(sum(v[p] for v in place.values()) - 100) < 1e-6
+
+
+def test_once_round_one_is_over_both_are_settled_whoever_is_projected_to_win(monkeypatch):
+    pts = {w: {"s5": 120, "s8": 90, "s6": 80, "s7": 130} for w in (14, 15)}
+    _fake_league(monkeypatch, pts)
+    # 8 is far better than 6 now, and still finishes 8th
+    from halfmen import playoffs
+    monkeypatch.setattr(playoffs, "team_strength", lambda lid, season, wk, slots, last=None: {
+        o: {"mean": 200.0 if o == "s8" else 100.0, "sd": 5.0, "weekly": {}} for o in TABLE})
+    from halfmen import gameday
+    monkeypatch.setattr(gameday, "side_outlook", lambda *a, **k: None)
+    monkeypatch.setattr(ph, "_week_scores", lambda lid, season, weeks, cur, r2o: {
+        w: {o: ("final", float(pts[w].get(o, 100)), 0.0, float(pts[w].get(o, 100))) for o in TABLE} for w in (14, 15)})
+    st = ph.bracket_state("L", 2026, 16, TABLE, n_sims=300)
+    assert st["place"]["s6"][7] == 100 and st["place"]["s8"][8] == 100
+    g = st["games"]["seventh"]
+    assert not g["counts"] and (g["a"], g["b"]) == ("s6", "s8") and g["p_a"] < 5, "the field is still projected"
+    assert all(x["counts"] for k, x in st["games"].items() if k != "seventh")
+    assert ph.status("s6", st["games"]) == ph.status("s8", st["games"]) == "out"
+    balls = {p: [24, 21, 18, 15, 10, 7, 3, 2][8 - p] for p in range(1, 9)}
+    assert ph.ball_odds(st["place"]["s6"], balls) == [(21, 100.0)]
+    assert ph.ball_odds(st["place"]["s8"], balls) == [(24, 100.0)]
+
+
+def test_the_rulebook_says_why():
+    from halfmen import rulebook
+    text = str(rulebook.sections())
+    assert "7th and 8th go by the regular season" in text and "Decided 27 December 2026" in text
+
+
+def test_the_grid_shows_one_line_instead_of_win_and_lose():
+    t = (Path(__file__).resolve().parent.parent / "halfmen" / "static" / "grid_playoffs.html").read_text()
+    assert "if (g.flat)" in t

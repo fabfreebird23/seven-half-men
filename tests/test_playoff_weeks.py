@@ -45,9 +45,9 @@ def test_home_says_so_when_the_brackets_will_not_load(monkeypatch):
     assert any("brackets aren't loading" in i.value for i in at.info)
 
 
-def test_chase_calls_the_seventh_place_game_by_its_name():
+def test_chase_says_the_seventh_place_game_does_not_count():
     body = page(p="inseason", g="playoffs", t="chase")
-    assert "for 7th" in body and "for third" not in body
+    assert "doesn&rsquo;t count" in body and "for third" not in body
 
 
 def test_a_beaten_team_is_out_of_the_title_not_blank():

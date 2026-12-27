@@ -550,7 +550,8 @@ RULES_LEDGER = [
     ("The pot", "FAAB you SPEND comes due. The first $%d goes to the Chase-bracket winner and "
                 "everything above it is split between the top three and him." % pot.cap_amount()[0]),
     ("The lottery", "One drum from %d, on final standing: playoff teams by finish, Chase teams "
-                    "by Chase finish, so winning the Chase costs you balls. Champion always at the "
+                    "by Chase finish, so winning the Chase costs you balls. The two that lose in Chase "
+                    "round 1 finish 7th and 8th by regular season, not by playing each other. Champion always at the "
                     "floor. It picks a selection order, not a slot. No first choice two years "
                     "running." % int(config.lottery_rules().get("single_drum_from", 2027))),
 ]
@@ -3266,15 +3267,17 @@ def render_chase() -> None:
             t1, t2 = m.get("t1"), m.get("t2")
             p1, p2 = pts.get(int(t1), 0.0) if t1 else 0.0, pts.get(int(t2), 0.0) if t2 else 0.0
             w = m.get("w")
-            label = {1: "for the pot", 3: "for 7th"}.get(m.get("p"), "")
+            label = {1: "for the pot", 3: "doesn&rsquo;t count"}.get(m.get("p"), "")
             stake = ""
             if m.get("p") == 1:
                 stake = ("winner takes $%d and %d balls &middot; loser %d balls"
                          % (to_winner, chase_balls[-1], chase_balls[-2])) if len(chase_balls) >= 2 else ""
             elif m.get("p") == 3 and len(chase_balls) >= 4:
-                stake = "winner %d balls &middot; loser %d balls" % (chase_balls[1], chase_balls[0])
+                a_, b_ = (r2o.get(int(t)) if t else None for t in (t1, t2))
+                stake = _po_flat_txt(a_, b_, {x["owner_id"]: x["place"] for x in rows}, chase_balls[1], chase_balls[0])
             else:
-                stake = "winner plays for the pot"
+                stake = "winner plays for the pot &middot; loser gets %d or %d balls, by regular season" % (
+                    chase_balls[1], chase_balls[0]) if len(chase_balls) >= 4 else "winner plays for the pot"
             cards.append(
                 f'<div class="ch-m">{team(t1, p1, w and int(w) == int(t1 or -1), live_)}'
                 f'<div class="ch-v">{label or "v"}</div>{team(t2, p2, w and int(w) == int(t2 or -1), live_)}'
@@ -3285,7 +3288,8 @@ def render_chase() -> None:
     st.markdown('<div class="tiny" style="margin-top:6px">The pot is every FAAB dollar bid this '
                 'season; the Chase winner takes the first $%d of it, and anything over that '
                 'is split between the top three and him. Balls are next year\'s lottery weight &mdash; winning '
-                'the Chase costs you %d of them against losing out.</div>' % (
+                'the Chase costs you %d of them against finishing last. The two that lose in round 1 '
+                'finish 7th and 8th by regular season; the game between them does not count.</div>' % (
                     cap, (chase_balls[0] - chase_balls[-1]) if chase_balls else 0),
                 unsafe_allow_html=True)
 
@@ -3362,14 +3366,14 @@ def render_week(leaf=None):
 # haven't been played yet count at their projections); ?playoffs=0 turns
 # it off.
 _PO_SHORT = {"sf1": "Semifinal", "sf2": "Semifinal", "title": "The final", "third": "3rd place", "c1": "Chase round 1",
-             "c2": "Chase round 1", "cfinal": "Chase final", "seventh": "7th place"}
+             "c2": "Chase round 1", "cfinal": "Chase final", "seventh": "Doesn't count"}
 _PO_TITLES = {"sf1": "Semifinal", "sf2": "Semifinal", "title": "The final", "third": "3rd-place game",
               "c1": "The Chase &middot; round 1", "c2": "The Chase &middot; round 1",
-              "cfinal": "The Chase final", "seventh": "7th-place game"}
+              "cfinal": "The Chase final", "seventh": "7th-place game (doesn&rsquo;t count)"}
 # where a game's winner and loser go (or what they finish), for the WIN / LOSE lines
 _PO_DEST = {"sf": ("the final", "the 3rd-place game"), "title": ("champion", "runner-up"),
-            "third": ("3rd place", "4th place"), "c": ("the Chase final", "the 7th-place game"),
-            "cfinal": ("the Chase and the pot", "6th place"), "seventh": ("7th place", "8th place")}
+            "third": ("3rd place", "4th place"), "c": ("the Chase final", "7th or 8th, by regular season"),
+            "cfinal": ("the Chase and the pot", "6th place")}
 _PO_PLACE = {1: "Champion", 2: "Runner-up", 3: "3rd", 4: "4th", 5: "Chase winner", 6: "6th", 7: "7th", 8: "8th"}
 
 
@@ -3444,14 +3448,27 @@ def _po_result(g: dict, money: dict, win: bool) -> str:
     key = g["key"]
     dest = _PO_DEST["sf" if key in ("sf1", "sf2") else "c" if key in ("c1", "c2") else key][0 if win else 1]
     oc = playoff_home.outcome(playoff_home.PLACES[key][0 if win else 1], money["cash"], money["balls"])
-    when = f' ({_po_wks([w + 2 for w in g["weeks"]])})' if g["round"] == 1 else ""
+    when = f' ({_po_wks([w + 2 for w in g["weeks"]])})' if g["round"] == 1 and (win or g["kind"] == "W") else ""
     most = ", the most in the drum" if max(oc["balls"]) == max(money["balls"].values()) and len(oc["balls"]) == 1 else ""
     fewest = ", the fewest" if oc["balls"] == [min(money["balls"].values())] else ""
     return (f'{dest}{when} &middot; <b>{_po_cash_txt(oc["cash"])}</b> &middot; '
             f'<b>{_po_balls_txt(oc["balls"])}</b> in the {SEASON + 1} drum{most}{fewest}')
 
 
-def _po_stakes(g: dict, money: dict, cls: str = "pos") -> str:
+def _po_flat_txt(a, b, seed_of: dict, balls7: int, balls8: int) -> str:
+    """What the 7th-place game is worth, which is nothing."""
+    if not (a and b):
+        return (f"Nothing at stake. The two that lose in round 1 finish 7th ({balls7} balls) and 8th "
+                f"({balls8} balls) by regular season.")
+    up, down = playoff_home.last_two(a, b, seed_of)
+    return (f"Nothing at stake. Lottery set by regular season: <b>{esc(_first(up))} 7th, {balls7} balls</b> &middot; "
+            f"<b>{esc(_first(down))} 8th, {balls8} balls</b>.")
+
+
+def _po_stakes(g: dict, money: dict, seed_of: dict, cls: str = "pos") -> str:
+    if not g["counts"]:
+        return (f'<div class="{cls} flat"><p>'
+                f'{_po_flat_txt(g["a"], g["b"], seed_of, money["balls"][7], money["balls"][8])}</p></div>')
     return (f'<div class="{cls}"><span class="w">WIN</span><p>{_po_result(g, money, True)}</p></div>'
             f'<div class="{cls}"><span class="l">LOSE</span><p>{_po_result(g, money, False)}</p></div>')
 
@@ -3522,7 +3539,7 @@ def _po_card(state: dict, g: dict, money: dict) -> str:
         body, sub, bar = _po_pending(state, g), _po_wks(g["weeks"]), ""
     badge = {"live": '<span class="pobadge live">LIVE</span>', "final": '<span class="pobadge">FINAL</span>'}.get(g["state"], "")
     return (f'<div class="poc {g["kind"]}{" mine" if mine else ""}"><div class="poh"><b>{_po_title(state, g)}</b>'
-            f'{badge}<span>{sub}</span></div>{body}{bar}{_po_stakes(g, money)}</div>')
+            f'{badge}<span>{sub}</span></div>{body}{bar}{_po_stakes(g, money, state["seed_of"])}</div>')
 
 
 def _po_round_keys(state: dict):
@@ -3568,7 +3585,7 @@ def _po_my_card(state: dict, money: dict) -> str:
     head = f'Your game &middot; {_po_title(state, g)} &middot; {_po_wks(g["weeks"])}'
     return (f'<div class="pmy {g["kind"]}"><div class="pmy-h">{head}</div><div class="pmy-g">'
             f'{side(VIEW, my_side, my_look, False)}<div class="pmy-m"><em>VS</em>{mid}</div>{side(opp, opp_side, "bw", True)}</div>'
-            f'<div class="pmy-f">{_po_stakes(g, money)}</div></div>')
+            f'<div class="pmy-f">{_po_stakes(g, money, state["seed_of"])}</div></div>')
 
 
 def _po_worth(state: dict, money: dict) -> str:
@@ -3589,7 +3606,7 @@ def _po_worth(state: dict, money: dict) -> str:
         f'<div class="lc"><b>${cash[p]:,}</b><small>{note[p]}</small></div>'
         f'<div class="lb"><b>{balls[p]}</b><small>balls in the drum</small></div><div class="lw">{chips(p)}</div></div>'
         for p in (1, 2, 3, 5))
-    lab = {"title": "title alive", "chase": "Chase alive", "third": "3rd-place game", "seventh": "7th-place game", "out": "out"}
+    lab = {"title": "title alive", "chase": "Chase alive", "third": "3rd-place game", "out": "out"}
     trs = []
     hi = max(balls.values())
     for o in reversed(state["seeds"]):
@@ -3601,7 +3618,8 @@ def _po_worth(state: dict, money: dict) -> str:
                    f'<div><em class="st {stt}">{lab[stt]}</em></div><div class="bls">{cells}</div></div>')
     order = ", ".join(f"{_PO_PLACE[p].lower() if p in (1, 2, 5) else _PO_PLACE[p]} {balls[p]}" for p in range(8, 0, -1))
     foot = (f'One drum of {money["drum"]} balls for the {SEASON + 1} draft order, by where you finish, worst first: '
-            f'{order}. Every Chase win costs you balls; every Chase loss adds them.')
+            f'{order}. Winning the Chase costs you balls. The two that lose in its first round finish 7th and 8th '
+            'by regular season, so nobody gains by losing to the other.')
     return (f'<div class="pold">{rows}</div><div class="potab"><div class="ptr th"><b>#</b><b>Team</b>'
             f'<b>Now</b><b>{SEASON + 1} lottery balls &middot; chance</b></div>{"".join(trs)}</div>'
             f'<div class="pfoot">{foot}</div>')
@@ -3666,7 +3684,7 @@ iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
 .pmy-f{padding:10px 14px 12px;display:grid;gap:6px;border-top:1px solid var(--line);background:var(--card2)}
 /* WIN / LOSE */
 .pos{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:baseline;font:500 13px/1.45 Archivo,sans-serif;color:var(--ink)}
-.pos p{margin:0}.pos b{font-weight:700}
+.pos.flat{grid-template-columns:minmax(0,1fr)}.pos p{margin:0}.pos b{font-weight:700}
 .pos span{font:400 12px 'Anton',sans-serif;letter-spacing:.08em;padding:1px 7px}
 .pos span.w{background:var(--acc);color:var(--acc-ink)}.pos span.l{background:#000;color:#fff;box-shadow:inset 0 0 0 1px var(--line2)}
 /* game cards */
@@ -3730,7 +3748,7 @@ iframe[srcdoc*="halfmen-playoff-grid"]{display:block}
 .ptr.me .nm b{color:#ffd400}.ptr .nm small{color:var(--ink2)}
 .ptr .st{font:400 11.5px 'Anton',sans-serif;font-style:normal;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;white-space:nowrap}
 .ptr .st.title{background:var(--acc2);color:var(--acc2-ink)}.ptr .st.chase{background:var(--acc);color:var(--acc-ink)}
-.ptr .st.third,.ptr .st.seventh{background:var(--card2);color:var(--ink)}.ptr .st.out{background:transparent;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2)}
+.ptr .st.third{background:var(--card2);color:var(--ink)}.ptr .st.out{background:transparent;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line2)}
 .bls{display:flex;flex-wrap:wrap;gap:4px 12px}
 .bl{white-space:nowrap;color:var(--ink2);font-variant-numeric:tabular-nums}.bl b{font:400 16px 'Anton',sans-serif;color:var(--ink);margin-right:2px}.bl.hi b{color:var(--acc)}
 .ptod{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,84px);gap:4px 8px;align-items:center;padding:8px 14px;
@@ -3779,7 +3797,7 @@ def _po_hero_data(state: dict, money: dict) -> dict:
                     "ini": _initials(o)}
     sd = lambda o: so.get(o) if o else None  # noqa: E731
     wks = lambda ws: f"Wk {ws[0]}" if len(ws) == 1 else f"Wks {ws[0]}–{ws[-1]}"  # noqa: E731
-    plain = lambda x: re.sub(r"<[^>]+>", "", x).replace("&middot;", "·").replace("&ndash;", "–").replace("&amp;", "&")  # noqa: E731
+    plain = lambda x: re.sub(r"<[^>]+>", "", x).replace("&middot;", "·").replace("&ndash;", "–").replace("&rsquo;", "’").replace("&amp;", "&")  # noqa: E731
     mine = playoff_home.my_game(G0, VIEW)
     chip_lab = {"sf1": "SEMI", "sf2": "SEMI", "c1": "CHASE R1", "c2": "CHASE R1", "title": "THE FINAL",
                 "third": "3RD PLACE", "cfinal": "CHASE FINAL", "seventh": "7TH PLACE"}
@@ -3788,7 +3806,9 @@ def _po_hero_data(state: dict, money: dict) -> dict:
     for k in playoff_home.GAME_ORDER:
         g = G0[k]
         e = {"side": g["kind"], "state": g["state"], "mine": k == mine, "round": plain(_po_title(state, g)),
-             "wks": wks(g["weeks"]), "plays": plain(_po_result(g, money, True)), "note": plain(_po_result(g, money, False)),
+             "wks": wks(g["weeks"]), "plays": plain(_po_result(g, money, True)) if g["counts"] else "",
+             "note": plain(_po_result(g, money, False)) if g["counts"] else "",
+             "flat": "" if g["counts"] else plain(_po_flat_txt(g["a"], g["b"], so, money["balls"][7], money["balls"][8])),
              "a": sd(g["a"]), "b": sd(g["b"]), "winner": sd(g["winner"])}
         if g["round"] == 1:
             e["pa_seed"], e["pb_seed"] = sd(g["a"]), sd(g["b"])
@@ -3815,6 +3835,8 @@ def _po_hero_data(state: dict, money: dict) -> dict:
                     e["line"] = f'PROJ {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · {pct(pa)} / {pct(100 - pa)}'
                     e["pj"] = (f'score so far · leg {max(legs_in, 1)} of {len(g["weeks"])} · '
                                f'proj {g["proj_a"]:.0f}–{g["proj_b"]:.0f} · win {pct(pa)} / {pct(100 - pa)}')
+            if not g["counts"]:
+                e["line"] = "DOESN'T COUNT"
         else:
             e["chip"] = f'{chip_lab[k]} · {wks(g["weeks"]).upper()}'
             e["from"] = [[sd(o) for o in (g.get("cands_a") or [])], [sd(o) for o in (g.get("cands_b") or [])]]
@@ -3859,7 +3881,7 @@ def _po_hero_data(state: dict, money: dict) -> dict:
                        "l2": who(h["champion"]).upper() if title_done else f"DECIDED WK {last}"},
             "pot": {"l1": f"CHASE WINNER · ${cash[5]:,}",
                     "l2": who(h["chase_winner"]).upper() if chase_done else f"DECIDED WK {last}"},
-            "tags": {"third": f"3RD · ${cash[3]:,}", "seventh": f"7TH · {balls[7]} BALLS"},
+            "tags": {"third": f"3RD · ${cash[3]:,}", "seventh": "NO STAKES"},
             "hud": {"title": title, "sub": sub, "chips": chips, "weeks": plan},
             "take": q.get("po_take") or "", "still": q.get("po_still") == "1"}
 
@@ -5243,18 +5265,12 @@ def render_draft(leaf=None):
 def _final_places() -> dict:
     """{owner: final_rank} once the brackets have results: 1-4 from the
     winners bracket, 5-8 from the Chase. Empty until then, and the drum falls
-    back to the table as it stands."""
+    back to the table as it stands. playoff_home.final_places has the rules."""
     try:
         r2o = {int(r["roster_id"]): str(r.get("owner_id")) for r in sleeper.get_rosters(LG) or []}
-        out = {}
-        for rows, base in ((sleeper.get_winners_bracket(LG) or [], 0),
-                           (sleeper.get_losers_bracket(LG) or [], len(r2o) // 2)):
-            for m in rows:
-                p_ = m.get("p")
-                if p_ and m.get("w") and m.get("l"):
-                    out[r2o.get(int(m["w"]))] = base + int(p_)
-                    out[r2o.get(int(m["l"]))] = base + int(p_) + 1
-        return {k: v for k, v in out.items() if k}
+        return playoff_home.final_places(
+            sleeper.get_winners_bracket(LG) or [], sleeper.get_losers_bracket(LG) or [], r2o,
+            [r["owner_id"] for r in season.standings()], int(config.league()["playoff_teams"]))
     except Exception:          # noqa: BLE001
         return {}
 
@@ -5266,7 +5282,8 @@ def _drum_standings() -> list:
     rows = season.standings()
     fin = _final_places()
     champ = next((o for o, r in fin.items() if r == 1), None)
-    return [{"owner_id": r["owner_id"], "wins": r["wins"], "final_rank": fin.get(r["owner_id"], r["place"]),
+    rank = playoff_home.drum_places([r["owner_id"] for r in rows], fin, int(config.league()["playoff_teams"]))
+    return [{"owner_id": r["owner_id"], "wins": r["wins"], "final_rank": rank[r["owner_id"]],
              "champion": r["owner_id"] == champ} for r in rows]
 
 
@@ -5289,7 +5306,8 @@ def render_lottery(leaf=None):
         '<div class="banner"><b>One drum from %d.</b> One board means one order. The drum runs '
         'on <b>final standing</b>: the four playoff teams by where they finish, the champion '
         'always on the smallest weight; the four Chase teams by where they finish the Chase, so '
-        'winning it pays up to $%d and costs you balls. The drum picks a <b>selection order</b>, '
+        'winning it pays up to $%d and costs you balls. The two that lose in its first round finish 7th '
+        'and 8th by <b>regular season</b>, not by playing each other. The drum picks a <b>selection order</b>, '
         'not a slot &mdash; first choice takes any spot on the board. Nobody wins first choice two '
         'years running.</div>' % (config.lottery_rules().get("single_drum_from", 2027),
                                   int(pot.cap_amount()[0])), unsafe_allow_html=True)
@@ -5320,7 +5338,8 @@ def render_lottery(leaf=None):
             if s_.locked_out:
                 return "won first choice last year &middot; barred from it"
             if t["final_rank"] in fin.values() and s_.owner_id in fin:
-                return "finished %s" % ordinal(t["final_rank"])
+                return "finished %s%s" % (ordinal(t["final_rank"]),
+                                          " &middot; by regular season" if t["final_rank"] >= 7 else "")
             cut = int(config.league()["playoff_teams"])
             return ("%s &middot; in the bracket" % ordinal(t["final_rank"]) if t["final_rank"] <= cut
                     else "%s &middot; in the Chase" % ordinal(t["final_rank"]))
@@ -5341,7 +5360,7 @@ def render_lottery(leaf=None):
         chase_w = list(weights[:len(seats) - cut])[::-1]
         st.markdown(
             '<div class="tiny" style="margin-top:8px">Chase teams: win it and you hold <b>%d</b> '
-            'balls, lose out and you hold <b>%d</b>. Playoff teams hold %s by finish. %d selections '
+            'balls, finish last and you hold <b>%d</b>. Playoff teams hold %s by finish. %d selections '
             'are drawn; everyone after that falls in ball order.%s</div>' % (
                 chase_w[0] if chase_w else 0, chase_w[-1] if chase_w else 0,
                 " / ".join(str(w) for w in weights[len(seats) - cut:]),

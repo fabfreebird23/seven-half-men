@@ -97,7 +97,9 @@ not how much is collected.
 
 **One lottery** — from 2027 there is one draft, so there is one drum. It runs on
 final standing, worst first: the four playoff teams by where they finish, the
-four that miss by where they finish the Chase. A Chase win costs you balls and
+four that miss by where they finish the Chase. The two that lose in Chase round 1
+finish 7th and 8th by regular-season record: the game between them does not count,
+because the loser would get more balls. A Chase win costs you balls and
 weeks 14–17 still decide something. Ball weights are
 `24 / 21 / 18 / 15 / 10 / 7 / 3 / 2` — strictly decreasing, so the worst team
 always has the best odds, but the bottom three sit three balls apart rather than
