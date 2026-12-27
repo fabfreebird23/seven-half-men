@@ -128,7 +128,7 @@ def capital(order: Sequence[str], keepers: Dict[str, List[dict]] = None,
         eaten = len(keepers.get(owner, []))
         out.append({"owner_id": owner, "rounds": rounds, "held": held,
                     "eaten": eaten, "live": max(0, held - eaten),
-                    "rookie_picks": config.rookie_rounds()})
+                    "rookie_picks": 0 if config.one_draft(season) else config.rookie_rounds()})
     return out
 
 

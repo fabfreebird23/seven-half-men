@@ -793,7 +793,7 @@ def my_card(view: str) -> None:
         parts.append(
             '<div class="foot warn"><span><b>%d incoming rookie%s with nowhere to go.</b> '
             'Your bay is full and %d pod%s expiring &mdash; something has to be promoted, '
-            'cut or kept before the rookie draft.</span></div>' % (
+            'cut or kept before the draft.</span></div>' % (
                 sq, "" if sq == 1 else "s", expiring, "" if expiring == 1 else "s"))
 
     parts.append('</div>')
@@ -5208,7 +5208,10 @@ def render_draft(leaf=None):
     if leaf in (None, "capital"):
         # Once this season's draft has run, its picks are spent - the capital
         # that matters is next year's, and from 2027 that is the one 16-round board.
-        cap_year = SEASON + 1 if _phase() in ("pre_season", "in_season", "offseason") else SEASON
+        # Keeper slips can open while SEASON is still the year just played.
+        spent = _phase() in ("pre_season", "in_season", "offseason") or (
+            _phase() == "keepers_open" and _draft_done("veteran"))
+        cap_year = SEASON + 1 if spent else SEASON
         owned_by = draftboard.owned_rounds(LG, cap_year)
         keep_by = submitted_keepers()
         rounds_n = config.veteran_rounds(cap_year)
@@ -5224,6 +5227,8 @@ def render_draft(leaf=None):
                                 f" — missing R{', R'.join(map(str, _missing))}" if _missing else " — every round of your own")
                             + (f", plus extra R{', R'.join(map(str, _extra))}" if _extra else "")),
                         unsafe_allow_html=True)
+        # Rookies are on the one board from the consolidated draft on.
+        rookies = not config.one_draft(cap_year)
         cap_rows = []
         for c in draftboard.capital(order, keep_by, cap_year, LG):
             oid = c["owner_id"]
@@ -5234,9 +5239,8 @@ def render_draft(leaf=None):
                     esc(who(oid)), esc(team_of(oid))),
                 theme.capital_strip(theme.capital_states(held, eaten, rounds_n)),
                 '<span class="mono" style="font-weight:700">%d</span>' % c["live"],
-                '<span class="mono">%d</span>' % c["rookie_picks"],
-            ])
-        ledger_table(["Owner", "Round 1 \u2192 %d" % rounds_n, "Live", "Rookie"], cap_rows)
+            ] + (['<span class="mono">%d</span>' % c["rookie_picks"]] if rookies else []))
+        ledger_table(["Owner", "Round 1 \u2192 %d" % rounds_n, "Live"] + (["Rookie"] if rookies else []), cap_rows)
         st.markdown(
             '<div class="legend" style="margin-top:10px">'
             '<span><b style="background:var(--line2)"></b> Held</span>'

@@ -53,6 +53,12 @@ def consolidated_from() -> int:
     return int(drafts().get("consolidated_from") or 0)
 
 
+def one_draft(yr: int = None) -> bool:
+    """True when `yr` has the single consolidated draft, so no rookie draft."""
+    cf = consolidated_from()
+    return bool(cf) and int(yr or season()) >= cf
+
+
 def keeper_rounds(yr: int = None) -> int:
     """Rounds in the draft that keepers are priced INTO — next season's.
 
