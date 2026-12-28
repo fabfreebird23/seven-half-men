@@ -1,20 +1,59 @@
 {
   "season": 2026,
   "scoring": "ppr",
-  "updated_utc": "2026-12-27T21:27:36Z",
+  "updated_utc": "2026-12-28T13:15:04Z",
+  "checked_utc": "2026-12-28T13:15:04Z",
   "sources": [
     "CBS",
     "DraftKings",
     "Drafters",
     "FootballGuys",
     "NFFC",
+    "Sleeper",
     "Underdog"
   ],
+  "platforms": {
+    "CBS": {
+      "rows": 214,
+      "as_of": null,
+      "moved": "2026-09-11"
+    },
+    "DraftKings": {
+      "rows": 439,
+      "as_of": null,
+      "moved": "2026-09-10"
+    },
+    "Drafters": {
+      "rows": 289,
+      "as_of": null,
+      "moved": "2026-09-10"
+    },
+    "FootballGuys": {
+      "rows": 561,
+      "as_of": null,
+      "moved": "2026-09-24"
+    },
+    "NFFC": {
+      "rows": 500,
+      "as_of": null,
+      "moved": "2026-09-11"
+    },
+    "Sleeper": {
+      "rows": 272,
+      "as_of": "2026-09-16",
+      "moved": "2026-12-28"
+    },
+    "Underdog": {
+      "rows": 411,
+      "as_of": null,
+      "moved": "2026-09-10"
+    }
+  },
   "status": {
     "fantasypros": "disabled",
-    "espn": "FAILED: ValueError: ESPN: every player has the same ADP (170); not in draft season",
+    "espn": "out of season: ESPN lists 400 of 400 players at 170; drafts are over",
     "footballguys": "ok (2414 rows)",
-    "sleeper": "FAILED: ValueError: DraftSharks: no Sleeper ADP rows parsed (layout/key changed)"
+    "sleeper": "ok (272 rows)"
   },
-  "players": 561
+  "players": 563
 }
