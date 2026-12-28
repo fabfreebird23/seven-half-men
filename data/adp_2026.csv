@@ -15,8 +15,8 @@ saquonbarkley,saquonbarkley,Saquon Barkley,RB,13.0,6,13.0,13.0,12.0,13.0,16.0,12
 devonachane,devonachane,De'Von Achane,RB,14.5,6,14.0,11.0,15.0,15.0,15.0,17.0,14.0,14.0
 kennethwalkeriii,kennethwalkeriii,Kenneth Walker III,RB,15.5,6,16.0,16.0,14.0,14.0,17.0,13.0,19.0,15.0
 omarionhampton,omarionhampton,Omarion Hampton,RB,15.67,6,15.0,17.0,16.0,16.0,14.0,16.0,15.0,16.0
-ashtonjeanty,ashtonjeanty,Ashton Jeanty,RB,17.5,6,17.0,22.0,20.0,17.0,12.0,18.0,16.0,17.0
-derrickhenry,derrickhenry,Derrick Henry,RB,17.5,6,20.0,14.0,18.0,19.0,21.0,15.0,18.0,18.0
+derrickhenry,derrickhenry,Derrick Henry,RB,17.5,6,20.0,14.0,18.0,19.0,21.0,15.0,18.0,17.0
+ashtonjeanty,ashtonjeanty,Ashton Jeanty,RB,17.5,6,17.0,22.0,20.0,17.0,12.0,18.0,16.0,18.0
 ajbrown,ajbrown,A.J. Brown,WR,18.33,6,19.0,18.0,17.0,20.0,19.0,19.0,17.0,19.0
 brockbowers,brockbowers,Brock Bowers,TE,20.83,6,18.0,25.0,19.0,18.0,20.0,20.0,23.0,20.0
 drakelondon,drakelondon,Drake London,WR,21.83,6,21.0,21.0,25.0,23.0,18.0,24.0,20.0,21.0
@@ -25,8 +25,8 @@ nicocollins,nicocollins,Nico Collins,WR,22.83,6,22.0,24.0,24.0,21.0,23.0,21.0,24
 chrisolave,chrisolave,Chris Olave,WR,24.83,6,24.0,26.0,21.0,22.0,25.0,25.0,30.0,24.0
 maliknabers,maliknabers,Malik Nabers,WR,25.67,6,26.0,30.0,23.0,25.0,28.0,22.0,26.0,25.0
 treymcbride,treymcbride,Trey McBride,TE,26.67,6,25.0,27.0,27.0,28.0,24.0,29.0,25.0,26.0
-joshallen,joshallen,Josh Allen,QB,27.5,6,30.0,19.0,28.0,33.0,27.0,37.0,21.0,27.0
-rasheerice,rasheerice,Rashee Rice,WR,27.5,6,27.0,23.0,29.0,30.0,26.0,28.0,29.0,28.0
+rasheerice,rasheerice,Rashee Rice,WR,27.5,6,27.0,23.0,29.0,30.0,26.0,28.0,29.0,27.0
+joshallen,joshallen,Josh Allen,QB,27.5,6,30.0,19.0,28.0,33.0,27.0,37.0,21.0,28.0
 javontewilliams,javontewilliams,Javonte Williams,RB,28.67,6,29.0,29.0,26.0,26.0,32.0,27.0,32.0,29.0
 kyrenwilliams,kyrenwilliams,Kyren Williams,RB,29.17,6,33.0,28.0,30.0,29.0,31.0,30.0,27.0,30.0
 devontasmith,devontasmith,DeVonta Smith,WR,29.67,6,28.0,31.0,31.0,27.0,30.0,26.0,33.0,31.0
@@ -69,8 +69,8 @@ jalenhurts,jalenhurts,Jalen Hurts,QB,70.0,6,82.0,63.0,72.0,73.0,84.0,71.0,57.0,6
 calebwilliams,calebwilliams,Caleb Williams,QB,70.17,6,76.0,74.0,65.0,69.0,72.0,73.0,68.0,68.0
 tuckerkraft,tuckerkraft,Tucker Kraft,TE,70.67,6,68.0,69.0,68.0,76.0,74.0,74.0,63.0,69.0
 jaydendaniels,jaydendaniels,Jayden Daniels,QB,71.33,6,74.0,67.0,77.0,74.0,73.0,72.0,65.0,70.0
-carnelltate,carnelltate,Carnell Tate,WR,72.17,6,66.0,90.0,76.0,71.0,64.0,63.0,69.0,71.0
-brianthomasjr,brianthomasjr,Brian Thomas Jr.,WR,72.17,6,71.0,83.0,74.0,70.0,68.0,65.0,73.0,72.0
+brianthomasjr,brianthomasjr,Brian Thomas Jr.,WR,72.17,6,71.0,83.0,74.0,70.0,68.0,65.0,73.0,71.0
+carnelltate,carnelltate,Carnell Tate,WR,72.17,6,66.0,90.0,76.0,71.0,64.0,63.0,69.0,72.0
 dakprescott,dakprescott,Dak Prescott,QB,76.0,6,87.0,59.0,73.0,85.0,83.0,81.0,75.0,73.0
 dkmetcalf,dkmetcalf,D.K. Metcalf,WR,76.67,6,69.0,88.0,84.0,75.0,69.0,70.0,74.0,74.0
 chrisgodwin,chrisgodwin,Chris Godwin Jr.,WR,76.83,6,70.0,85.0,66.0,63.0,80.0,75.0,92.0,75.0
@@ -126,12 +126,12 @@ xavierworthy,xavierworthy,Xavier Worthy,WR,123.5,6,120.0,141.0,121.0,120.0,118.0
 jasonmyers,jasonmyers,Jason Myers,K,124.0,2,281.0,125.0,,,,,123.0,125.0
 jakobimeyers,jakobimeyers,Jakobi Meyers,WR,124.17,6,122.0,129.0,132.0,125.0,105.0,125.0,129.0,126.0
 seattleseahawks,seattleseahawks,Seattle Seahawks,DST,124.33,3,210.0,118.0,,,153.0,,102.0,127.0
-jakeferguson,jakeferguson,Jake Ferguson,TE,124.83,6,121.0,126.0,127.0,139.0,121.0,138.0,98.0,128.0
-rachaadwhite,rachaadwhite,Rachaad White,RB,124.83,6,117.0,127.0,131.0,123.0,110.0,120.0,138.0,129.0
+rachaadwhite,rachaadwhite,Rachaad White,RB,124.83,6,117.0,127.0,131.0,123.0,110.0,120.0,138.0,128.0
+jakeferguson,jakeferguson,Jake Ferguson,TE,124.83,6,121.0,126.0,127.0,139.0,121.0,138.0,98.0,129.0
 kylermurray,kylermurray,Kyler Murray,QB,128.0,6,129.0,138.0,119.0,118.0,125.0,118.0,150.0,130.0
 bakermayfield,bakermayfield,Baker Mayfield,QB,128.83,6,136.0,137.0,126.0,121.0,122.0,123.0,144.0,131.0
-aaronjones,aaronjones,Aaron Jones Sr.,RB,129.0,6,125.0,122.0,138.0,131.0,129.0,128.0,126.0,132.0
-jordanlove,jordanlove,Jordan Love,QB,129.0,6,135.0,143.0,117.0,112.0,127.0,116.0,159.0,133.0
+jordanlove,jordanlove,Jordan Love,QB,129.0,6,135.0,143.0,117.0,112.0,127.0,116.0,159.0,132.0
+aaronjones,aaronjones,Aaron Jones Sr.,RB,129.0,6,125.0,122.0,138.0,131.0,129.0,128.0,126.0,133.0
 chrisrodriguez,chrisrodriguez,Chris Rodriguez Jr.,RB,129.83,6,127.0,139.0,129.0,117.0,132.0,122.0,140.0,134.0
 kaimifairbairn,kaimifairbairn,Ka'imi Fairbairn,K,130.0,2,274.0,133.0,,,,,127.0,135.0
 deebosamuel,deebosamuel,Deebo Samuel Sr.,WR,130.33,6,139.0,132.0,124.0,130.0,137.0,131.0,128.0,136.0
@@ -172,8 +172,8 @@ daltonschultz,daltonschultz,Dalton Schultz,TE,163.0,6,160.0,158.0,157.0,159.0,16
 tankbigsby,tankbigsby,Tank Bigsby,RB,163.33,6,148.0,164.0,160.0,158.0,163.0,154.0,181.0,171.0
 chigokonkwo,chigokonkwo,Chigoziem Okonkwo,TE,165.5,6,151.0,200.0,146.0,154.0,154.0,150.0,189.0,172.0
 chrisboswell,chrisboswell,Chris Boswell,K,167.5,2,481.0,188.0,,,,,147.0,173.0
-emmettjohnson,emmettjohnson,Emmett Johnson,RB,168.0,6,145.0,175.0,162.0,152.0,158.0,157.0,204.0,174.0
-willreichard,willreichard,Will Reichard,K,168.0,1,558.0,,,,,,168.0,175.0
+willreichard,willreichard,Will Reichard,K,168.0,1,558.0,,,,,,168.0,174.0
+emmettjohnson,emmettjohnson,Emmett Johnson,RB,168.0,6,145.0,175.0,162.0,152.0,158.0,157.0,204.0,175.0
 jacksonvillejaguars,jacksonvillejaguars,Jacksonville Jaguars,DST,168.33,3,251.0,168.0,,,181.0,,156.0,176.0
 malikwashington,malikwashington,Malik Washington,WR,168.4,5,174.0,,151.0,168.0,173.0,175.0,175.0,177.0
 harrisonbutker,harrisonbutker,Harrison Butker,K,170.5,2,396.0,184.0,,,,,157.0,178.0
@@ -236,10 +236,10 @@ najeeharris,najeeharris,Najee Harris,RB,212.2,5,197.0,,204.0,196.0,246.0,194.0,2
 kimanividal,kimanividal,Kimani Vidal,RB,212.6,5,183.0,,197.0,192.0,187.0,203.0,284.0,235.0
 willutz,willutz,Wil Lutz,K,213.0,1,540.0,213.0,,,,,,236.0
 buffalobills,buffalobills,Buffalo Bills,DST,214.0,3,271.0,197.0,,,227.0,,218.0,237.0
-tankdell,tankdell,Nathaniel Dell,WR,215.0,5,215.0,,210.0,237.0,217.0,223.0,188.0,238.0
-cairosantos,cairosantos,Cairo Santos,K,215.0,2,517.0,202.0,,,,,228.0,239.0
-dallascowboys,dallascowboys,Dallas Cowboys,DST,215.0,3,286.0,198.0,,,250.0,,197.0,240.0
-justicehill,justicehill,Justice Hill,RB,215.0,4,200.0,,205.0,201.0,237.0,217.0,,241.0
+cairosantos,cairosantos,Cairo Santos,K,215.0,2,517.0,202.0,,,,,228.0,238.0
+justicehill,justicehill,Justice Hill,RB,215.0,4,200.0,,205.0,201.0,237.0,217.0,,239.0
+tankdell,tankdell,Nathaniel Dell,WR,215.0,5,215.0,,210.0,237.0,217.0,223.0,188.0,240.0
+dallascowboys,dallascowboys,Dallas Cowboys,DST,215.0,3,286.0,198.0,,,250.0,,197.0,241.0
 chasemclaughlin,chasemclaughlin,Chase McLaughlin,K,215.5,2,506.0,208.0,,,,,223.0,242.0
 gunnarhelm,gunnarhelm,Gunnar Helm,TE,215.8,5,209.0,,199.0,202.0,212.0,198.0,268.0,243.0
 jakeelliott,jakeelliott,Jake Elliott,K,216.0,1,557.0,,,,,,216.0,244.0
@@ -253,8 +253,8 @@ kansascitychiefs,kansascitychiefs,Kansas City Chiefs,DST,220.67,3,282.0,205.0,,,
 nicholassingleton,nicholassingleton,Nicholas Singleton,RB,221.4,5,204.0,,227.0,229.0,199.0,219.0,233.0,252.0
 patfreiermuth,patfreiermuth,Pat Freiermuth,TE,223.0,5,198.0,,201.0,193.0,232.0,192.0,297.0,253.0
 samajeperine,samajeperine,Samaje Perine,RB,223.75,4,217.0,,216.0,208.0,261.0,210.0,,254.0
-michaelpenix,michaelpenix,Michael Penix Jr.,QB,223.8,5,244.0,,211.0,207.0,253.0,209.0,239.0,255.0
-tedhurst,tedhurst,Ted Hurst,WR,223.8,5,202.0,,206.0,187.0,241.0,191.0,294.0,256.0
+tedhurst,tedhurst,Ted Hurst,WR,223.8,5,202.0,,206.0,187.0,241.0,191.0,294.0,255.0
+michaelpenix,michaelpenix,Michael Penix Jr.,QB,223.8,5,244.0,,211.0,207.0,253.0,209.0,239.0,256.0
 kirkcousins,kirkcousins,Kirk Cousins,QB,226.25,4,242.0,,214.0,216.0,251.0,224.0,,257.0
 davidnjoku,davidnjoku,David Njoku,TE,227.4,5,225.0,,215.0,228.0,245.0,222.0,227.0,258.0
 sanfrancisco49ers,sanfrancisco49ers,San Francisco 49ers,DST,228.5,2,269.0,,,,244.0,,213.0,259.0
@@ -302,33 +302,33 @@ brandonaiyuk,brandonaiyuk,Brandon Aiyuk,WR,277.67,3,262.0,,292.0,,248.0,293.0,,3
 marvinmims,marvinmims,Marvin Mims Jr.,WR,278.75,4,391.0,,314.0,281.0,,298.0,222.0,301.0
 jalenbrooks,jalenbrooks,Jalen Brooks,WR,279.0,1,482.0,,279.0,,,,,302.0
 zayjones,zayjones,Zay Jones,WR,280.0,1,419.0,,,,280.0,,,303.0
-albertokwuegbunam,albertokwuegbunam,Albert Okwuegbunam Jr.,TE,282.0,1,420.0,,,,282.0,,,304.0
-charliekolar,charliekolar,Charlie Kolar,TE,282.0,4,258.0,,232.0,218.0,465.0,213.0,,305.0
+charliekolar,charliekolar,Charlie Kolar,TE,282.0,4,258.0,,232.0,218.0,465.0,213.0,,304.0
+albertokwuegbunam,albertokwuegbunam,Albert Okwuegbunam Jr.,TE,282.0,1,420.0,,,,282.0,,,305.0
 mitchtinsley,mitchtinsley,Mitch Tinsley,WR,282.0,2,308.0,,259.0,,305.0,,,306.0
 marquezvaldesscantling,marquezvaldesscantling,Marquez Valdes-Scantling,WR,282.5,2,309.0,,264.0,,301.0,,,307.0
 bostonscott,bostonscott,Boston Scott,RB,283.0,1,421.0,,,,283.0,,,308.0
 jalinhyatt,jalinhyatt,Jalin Hyatt,WR,284.0,1,418.0,,,,284.0,,,309.0
-djrogers,djrogers,DJ Rogers,TE,285.0,1,,,,,,,285.0,310.0
-masontaylor,masontaylor,Mason Taylor,TE,285.0,5,275.0,,373.0,279.0,289.0,254.0,230.0,311.0
+masontaylor,masontaylor,Mason Taylor,TE,285.0,5,275.0,,373.0,279.0,289.0,254.0,230.0,310.0
+djrogers,djrogers,DJ Rogers,TE,285.0,1,,,,,,,285.0,311.0
 dillongabriel,dillongabriel,Dillon Gabriel,QB,286.0,1,415.0,,,,286.0,,,312.0
 kendremiller,kendremiller,Kendre Miller,RB,287.2,5,261.0,,366.0,276.0,279.0,284.0,231.0,313.0
 jaredwiley,jaredwiley,Jared Wiley,TE,288.0,1,422.0,,,,288.0,,,314.0
 emaridemercado,emaridemercado,Emari Demercado,RB,288.75,4,254.0,,282.0,269.0,269.0,335.0,,315.0
 isaiahhodgins,isaiahhodgins,Isaiah Hodgins,WR,290.0,1,428.0,,,,290.0,,,316.0
 elistowers,elistowers,Eli Stowers,TE,290.75,4,267.0,,342.0,,272.0,259.0,290.0,317.0
-colekmet,colekmet,Cole Kmet,TE,291.0,3,352.0,,344.0,266.0,,263.0,,318.0
-dariusslayton,dariusslayton,Darius Slayton,WR,291.0,3,363.0,,301.0,284.0,,288.0,,319.0
-lukefarrell,lukefarrell,Luke Farrell,TE,291.0,1,427.0,,,,291.0,,,320.0
-davisallen,davisallen,Davis Allen,TE,292.0,1,424.0,,,,292.0,,,321.0
-jonathanmingo,jonathanmingo,Jonathan Mingo,WR,292.0,2,316.0,,267.0,,317.0,,,322.0
+lukefarrell,lukefarrell,Luke Farrell,TE,291.0,1,427.0,,,,291.0,,,318.0
+colekmet,colekmet,Cole Kmet,TE,291.0,3,352.0,,344.0,266.0,,263.0,,319.0
+dariusslayton,dariusslayton,Darius Slayton,WR,291.0,3,363.0,,301.0,284.0,,288.0,,320.0
+jonathanmingo,jonathanmingo,Jonathan Mingo,WR,292.0,2,316.0,,267.0,,317.0,,,321.0
+davisallen,davisallen,Davis Allen,TE,292.0,1,424.0,,,,292.0,,,322.0
 darnellwashington,darnellwashington,Darnell Washington,TE,292.33,3,370.0,,347.0,285.0,,245.0,,323.0
 tannerhudson,tannerhudson,Tanner Hudson,TE,293.0,1,430.0,,,,293.0,,,324.0
 tyquanthornton,tyquanthornton,Tyquan Thornton,WR,293.5,4,265.0,,257.0,226.0,466.0,225.0,,325.0
 dareogunbowale,dareogunbowale,Dare Ogunbowale,RB,294.0,1,432.0,,,,294.0,,,326.0
 cooperrush,cooperrush,Cooper Rush,QB,295.0,1,433.0,,,,295.0,,,327.0
 odellbeckham,odellbeckham,Odell Beckham Jr,WR,297.0,4,279.0,,236.0,263.0,442.0,247.0,,328.0
-liljordanhumphrey,liljordanhumphrey,Lil'Jordan Humphrey,WR,298.0,1,431.0,,,,298.0,,,329.0
-sterlingshepard,sterlingshepard,Sterling Shepard,WR,298.0,2,325.0,,261.0,,335.0,,,330.0
+sterlingshepard,sterlingshepard,Sterling Shepard,WR,298.0,2,325.0,,261.0,,335.0,,,329.0
+liljordanhumphrey,liljordanhumphrey,Lil'Jordan Humphrey,WR,298.0,1,431.0,,,,298.0,,,330.0
 toryhorton,toryhorton,Tory Horton,WR,298.6,5,277.0,,369.0,275.0,356.0,251.0,242.0,331.0
 natecarter,natecarter,Nathan Carter,RB,299.0,1,435.0,,,,299.0,,,332.0
 michaelmayer,michaelmayer,Michael Mayer,TE,300.75,4,260.0,,274.0,223.0,473.0,233.0,,333.0
@@ -341,40 +341,40 @@ tyrellshavers,tyrellshavers,Tyrell Shavers,WR,303.0,1,525.0,,,,,303.0,,339.0
 hassanhaskins,hassanhaskins,Hassan Haskins,RB,303.0,1,437.0,,,,303.0,,,340.0
 kareemhunt,kareemhunt,Kareem Hunt,RB,303.25,4,270.0,,239.0,247.0,472.0,255.0,,341.0
 lequintallen,lequintallen,LeQuint Allen Jr.,RB,303.5,4,266.0,,380.0,246.0,276.0,312.0,,342.0
-kylewilliams,kylewilliams,Kyle Williams,WR,304.0,5,284.0,,323.0,249.0,487.0,236.0,225.0,343.0
-israelabanikanda,israelabanikanda,Israel Abanikanda,RB,304.0,1,434.0,,,,304.0,,,344.0
+israelabanikanda,israelabanikanda,Israel Abanikanda,RB,304.0,1,434.0,,,,304.0,,,343.0
+kylewilliams,kylewilliams,Kyle Williams,WR,304.0,5,284.0,,323.0,249.0,487.0,236.0,225.0,344.0
 demariodouglas,demariodouglas,DeMario Douglas,WR,305.0,4,264.0,,311.0,221.0,459.0,229.0,,345.0
 jeremymcnichols,jeremymcnichols,Jeremy McNichols,RB,307.0,1,441.0,,,,307.0,,,346.0
 zamirwhite,zamirwhite,Zamir White,RB,307.5,2,343.0,,272.0,,343.0,,,347.0
-jeremyruckert,jeremyruckert,Jeremy Ruckert,TE,308.0,1,443.0,,,,308.0,,,348.0
+kendrickbourne,kendrickbourne,Kendrick Bourne,WR,308.0,3,413.0,,368.0,274.0,,282.0,,348.0
 kadenwetjen,kadenwetjen,Kaden Wetjen,WR,308.0,2,342.0,,270.0,,346.0,,,349.0
-kendrickbourne,kendrickbourne,Kendrick Bourne,WR,308.0,3,413.0,,368.0,274.0,,282.0,,350.0
+jeremyruckert,jeremyruckert,Jeremy Ruckert,TE,308.0,1,443.0,,,,308.0,,,350.0
 elijahmoore,elijahmoore,Elijah Moore,WR,308.5,2,339.0,,295.0,,322.0,,,351.0
 jaleelmclaughlin,jaleelmclaughlin,Jaleel McLaughlin,RB,308.5,2,337.0,,256.0,,361.0,,,352.0
-jahdaewalker,jahdaewalker,Jahdae Walker,WR,309.0,3,290.0,,265.0,,382.0,280.0,,353.0
-jmaritaylor,jmaritaylor,J'Mari Taylor,RB,309.0,2,341.0,,293.0,,325.0,,,354.0
+jmaritaylor,jmaritaylor,J'Mari Taylor,RB,309.0,2,341.0,,293.0,,325.0,,,353.0
+jahdaewalker,jahdaewalker,Jahdae Walker,WR,309.0,3,290.0,,265.0,,382.0,280.0,,354.0
 johnbates,johnbates,John Bates,TE,310.0,1,446.0,,,,310.0,,,355.0
-nickchubb,nickchubb,Nick Chubb,RB,310.33,3,292.0,,237.0,,355.0,339.0,,356.0
-joshcameron,joshcameron,Josh Cameron,WR,310.33,3,291.0,,283.0,,330.0,318.0,,357.0
+joshcameron,joshcameron,Josh Cameron,WR,310.33,3,291.0,,283.0,,330.0,318.0,,356.0
+nickchubb,nickchubb,Nick Chubb,RB,310.33,3,292.0,,237.0,,355.0,339.0,,357.0
 simifehoko,simifehoko,Simi Fehoko,WR,312.0,1,449.0,,,,312.0,,,358.0
 kenenwangwu,kenenwangwu,Kene Nwangwu,RB,313.0,1,455.0,,,,313.0,,,359.0
 willlevis,willlevis,Will Levis,QB,314.0,1,452.0,,,,314.0,,,360.0
-khalilherbert,khalilherbert,Khalil Herbert,RB,314.5,2,349.0,,277.0,,352.0,,,361.0
-timpatrick,timpatrick,Tim Patrick,WR,314.5,2,361.0,,,,309.0,320.0,,362.0
+timpatrick,timpatrick,Tim Patrick,WR,314.5,2,361.0,,,,309.0,320.0,,361.0
+khalilherbert,khalilherbert,Khalil Herbert,RB,314.5,2,349.0,,277.0,,352.0,,,362.0
 cadestover,cadestover,Cade Stover,TE,315.0,1,458.0,,,,315.0,,,363.0
 devinsingletary,devinsingletary,Devin Singletary,RB,315.5,2,411.0,,251.0,,,380.0,,364.0
 joshwhyle,joshwhyle,Josh Whyle,TE,316.0,1,462.0,,,,316.0,,,365.0
 carsonbeck,carsonbeck,Carson Beck,QB,316.25,4,306.0,,290.0,239.0,478.0,258.0,,366.0
 mackhollins,mackhollins,Mack Hollins,WR,316.5,2,398.0,,260.0,,,373.0,,367.0
 dariuscooper,dariuscooper,Darius Cooper,WR,317.33,3,296.0,,268.0,,363.0,321.0,,368.0
-brevynspannford,brevynspannford,Brevyn Spann-Ford,TE,318.0,1,518.0,,318.0,,,,,369.0
-tylerhigbee,tylerhigbee,Tyler Higbee,TE,318.0,2,416.0,,327.0,,,309.0,,370.0
+tylerhigbee,tylerhigbee,Tyler Higbee,TE,318.0,2,416.0,,327.0,,,309.0,,369.0
+brevynspannford,brevynspannford,Brevyn Spann-Ford,TE,318.0,1,518.0,,318.0,,,,,370.0
 skylerbell,skylerbell,Skyler Bell,WR,318.5,4,276.0,,300.0,250.0,492.0,232.0,,371.0
 jaylinlane,jaylinlane,Jaylin Lane,WR,318.67,3,297.0,,273.0,,358.0,325.0,,372.0
-ariansmith,ariansmith,Arian Smith,WR,319.0,1,473.0,,,,319.0,,,373.0
-brycentremayne,brycentremayne,Brycen Tremayne,WR,319.0,1,528.0,,,,,319.0,,374.0
+barionbrown,barionbrown,Barion Brown,WR,319.0,3,295.0,,275.0,,397.0,285.0,,373.0
+ariansmith,ariansmith,Arian Smith,WR,319.0,1,473.0,,,,319.0,,,374.0
 xavierhutchinson,xavierhutchinson,Xavier Hutchinson,WR,319.0,4,301.0,,285.0,268.0,456.0,267.0,,375.0
-barionbrown,barionbrown,Barion Brown,WR,319.0,3,295.0,,275.0,,397.0,285.0,,376.0
+brycentremayne,brycentremayne,Brycen Tremayne,WR,319.0,1,528.0,,,,,319.0,,376.0
 noahbrown,noahbrown,Noah Brown,WR,319.5,2,366.0,,,,311.0,328.0,,377.0
 montoriefoster,montoriefoster,Montorie Foster Jr.,WR,320.0,1,513.0,,320.0,,,,,378.0
 garrettnussmeier,garrettnussmeier,Garrett Nussmeier,QB,320.0,1,472.0,,,,320.0,,,379.0
@@ -392,8 +392,8 @@ jalentolbert,jalentolbert,Jalen Tolbert,WR,324.75,4,305.0,,331.0,270.0,430.0,268
 sionevaki,sionevaki,Sione Vaki,RB,325.0,3,288.0,,254.0,,425.0,296.0,,391.0
 brycelance,brycelance,Bryce Lance,WR,325.25,4,283.0,,348.0,232.0,460.0,261.0,,392.0
 tylergoodson,tylergoodson,Tyler Goodson,RB,326.0,1,467.0,,,,326.0,,,393.0
-hunterrenfrow,hunterrenfrow,Hunter Renfrow,WR,327.0,1,532.0,,,,,327.0,,394.0
-durhamsmythe,durhamsmythe,Durham Smythe,TE,327.0,1,474.0,,,,327.0,,,395.0
+durhamsmythe,durhamsmythe,Durham Smythe,TE,327.0,1,474.0,,,,327.0,,,394.0
+hunterrenfrow,hunterrenfrow,Hunter Renfrow,WR,327.0,1,532.0,,,,,327.0,,395.0
 pierrestrong,pierrestrong,Pierre Strong Jr,RB,328.5,2,364.0,,308.0,,349.0,,,396.0
 demarcusrobinson,demarcusrobinson,Demarcus Robinson,WR,329.0,4,313.0,,328.0,272.0,435.0,281.0,,397.0
 christiankirk,christiankirk,Christian Kirk,WR,329.25,4,287.0,,390.0,265.0,255.0,407.0,,398.0
@@ -415,8 +415,8 @@ derekcarr,derekcarr,Derek Carr,QB,336.0,1,477.0,,,,336.0,,,413.0
 jahandotson,jahandotson,Jahan Dotson,WR,336.25,4,315.0,,378.0,241.0,476.0,250.0,,414.0
 gregdortch,gregdortch,Greg Dortch,WR,337.33,3,327.0,,278.0,,400.0,334.0,,415.0
 andreiiosivas,andreiiosivas,Andrei Iosivas,WR,338.0,4,336.0,,354.0,259.0,493.0,246.0,,416.0
-dyamibrown,dyamibrown,Dyami Brown,WR,339.33,3,326.0,,330.0,,378.0,310.0,,417.0
-treybenson,treybenson,Trey Benson,RB,339.33,3,300.0,,435.0,,278.0,305.0,,418.0
+treybenson,treybenson,Trey Benson,RB,339.33,3,300.0,,435.0,,278.0,305.0,,417.0
+dyamibrown,dyamibrown,Dyami Brown,WR,339.33,3,326.0,,330.0,,378.0,310.0,,418.0
 cedrictillman,cedrictillman,Cedric Tillman,WR,339.67,3,332.0,,298.0,,410.0,311.0,,419.0
 zavierscott,zavierscott,Zavier Scott,RB,340.0,1,488.0,,,,340.0,,,420.0
 marquisebrown,marquisebrown,Hollywood Brown,WR,340.0,3,321.0,,304.0,,417.0,299.0,,421.0
@@ -428,20 +428,20 @@ devontezwalker,devontezwalker,Devontez Walker,WR,341.5,4,369.0,,281.0,254.0,447.
 johnmetchie,johnmetchie,John Metchie,WR,342.67,3,338.0,,307.0,,404.0,317.0,,427.0
 samroush,samroush,Sam Roush,TE,343.33,3,340.0,,312.0,,333.0,385.0,,428.0
 jimmyhorn,jimmyhorn,Jimmy Horn Jr.,WR,344.67,3,347.0,,263.0,,362.0,409.0,,429.0
-coreykiner,coreykiner,Corey Kiner,RB,345.0,3,324.0,,242.0,,403.0,390.0,,430.0
+roberttonyan,roberttonyan,Robert Tonyan Jr,TE,345.0,2,392.0,,394.0,,296.0,,,430.0
 trevoretienne,trevoretienne,Trevor Etienne,RB,345.0,2,368.0,,246.0,,444.0,,,431.0
-roberttonyan,roberttonyan,Robert Tonyan Jr,TE,345.0,2,392.0,,394.0,,296.0,,,432.0
+coreykiner,coreykiner,Corey Kiner,RB,345.0,3,324.0,,242.0,,403.0,390.0,,432.0
 colbieyoung,colbieyoung,Colbie Young,WR,345.33,3,344.0,,316.0,,448.0,272.0,,433.0
-ameerabdullah,ameerabdullah,Ameer Abdullah,RB,345.5,2,388.0,,357.0,,334.0,,,434.0
-devinneal,devinneal,Devin Neal,RB,345.5,4,471.0,,346.0,,483.0,342.0,211.0,435.0
+devinneal,devinneal,Devin Neal,RB,345.5,4,471.0,,346.0,,483.0,342.0,211.0,434.0
+ameerabdullah,ameerabdullah,Ameer Abdullah,RB,345.5,2,388.0,,357.0,,334.0,,,435.0
 brenenthompson,brenenthompson,Brenen Thompson,WR,346.75,4,385.0,,351.0,286.0,458.0,292.0,,436.0
 ajdillon,ajdillon,AJ Dillon,RB,347.0,3,346.0,,247.0,,391.0,403.0,,437.0
 eliraridon,eliraridon,Eli Raridon,TE,349.5,4,318.0,,407.0,258.0,485.0,248.0,,438.0
-philiprivers,philiprivers,Philip Rivers,QB,350.0,1,493.0,,,,350.0,,,439.0
-deionburks,deionburks,Deion Burks,WR,350.0,3,348.0,,288.0,,365.0,397.0,,440.0
+deionburks,deionburks,Deion Burks,WR,350.0,3,348.0,,288.0,,365.0,397.0,,439.0
+philiprivers,philiprivers,Philip Rivers,QB,350.0,1,493.0,,,,350.0,,,440.0
 kevincoleman,kevincoleman,Kevin Coleman Jr.,WR,350.67,3,351.0,,361.0,,387.0,304.0,,441.0
-frankgore,frankgore,Frank Gore Jr.,RB,351.0,1,489.0,,,,351.0,,,442.0
-romanwilson,romanwilson,Roman Wilson,WR,351.0,4,402.0,,387.0,278.0,461.0,278.0,,443.0
+romanwilson,romanwilson,Roman Wilson,WR,351.0,4,402.0,,387.0,278.0,461.0,278.0,,442.0
+frankgore,frankgore,Frank Gore Jr.,RB,351.0,1,489.0,,,,351.0,,,443.0
 jameiswinston,jameiswinston,Jameis Winston,QB,352.5,2,494.0,,408.0,,,297.0,,444.0
 kennymcintosh,kennymcintosh,Kenny McIntosh,RB,353.0,1,492.0,,,,353.0,,,445.0
 jordanwatkins,jordanwatkins,Jordan Watkins,WR,353.33,3,354.0,,313.0,,360.0,387.0,,446.0
@@ -449,9 +449,9 @@ erickall,erickall,Erick All Jr.,TE,354.0,4,355.0,,421.0,262.0,477.0,256.0,,447.0
 jacobcowing,jacobcowing,Jacob Cowing,WR,354.33,3,356.0,,317.0,,369.0,377.0,,448.0
 jordanwhittington,jordanwhittington,Jordan Whittington,WR,354.67,3,365.0,,280.0,,423.0,361.0,,449.0
 jalenmilroe,jalenmilroe,Jalen Milroe,QB,355.0,3,359.0,,339.0,,344.0,382.0,,450.0
-elicayomanor,elicayomanor,Elic Ayomanor,WR,355.0,4,389.0,,400.0,271.0,463.0,286.0,,451.0
-zonovanknight,zonovanknight,Bam Knight,RB,355.0,2,407.0,,309.0,,401.0,,,452.0
-austinhooper,austinhooper,Austin Hooper,TE,355.0,2,429.0,,,,338.0,372.0,,453.0
+zonovanknight,zonovanknight,Bam Knight,RB,355.0,2,407.0,,309.0,,401.0,,,451.0
+austinhooper,austinhooper,Austin Hooper,TE,355.0,2,429.0,,,,338.0,372.0,,452.0
+elicayomanor,elicayomanor,Elic Ayomanor,WR,355.0,4,389.0,,400.0,271.0,463.0,286.0,,453.0
 konatamumpfield,konatamumpfield,Konata Mumpfield,WR,355.67,3,360.0,,294.0,,380.0,393.0,,454.0
 taifelton,taifelton,Tai Felton,WR,356.33,3,357.0,,360.0,,393.0,316.0,,455.0
 lukemccaffrey,lukemccaffrey,Luke McCaffrey,WR,356.67,3,358.0,,269.0,,455.0,346.0,,456.0
@@ -461,8 +461,8 @@ eliheidenreich,eliheidenreich,Eli Heidenreich,RB,358.75,4,397.0,,374.0,252.0,468
 theojohnson,theojohnson,Theo Johnson,TE,359.25,4,451.0,,425.0,,462.0,290.0,260.0,460.0
 jjmccarthy,jjmccarthy,J.J. McCarthy,QB,360.25,4,497.0,,383.0,,484.0,345.0,229.0,461.0
 treylonburks,treylonburks,Treylon Burks,WR,360.67,3,373.0,,353.0,,450.0,279.0,,462.0
-dontethornton,dontethornton,Dont'e Thornton Jr.,WR,361.0,2,459.0,,,,386.0,336.0,,463.0
-kylemccord,kylemccord,Kyle McCord,QB,361.0,3,375.0,,403.0,,285.0,395.0,,464.0
+kylemccord,kylemccord,Kyle McCord,QB,361.0,3,375.0,,403.0,,285.0,395.0,,463.0
+dontethornton,dontethornton,Dont'e Thornton Jr.,WR,361.0,2,459.0,,,,386.0,336.0,,464.0
 philmafah,philmafah,Phil Mafah,RB,361.5,2,383.0,,303.0,,420.0,,,465.0
 jonnusmith,jonnusmith,Jonnu Smith,TE,361.5,4,445.0,,389.0,282.0,480.0,295.0,,466.0
 mylesprice,mylesprice,Myles Price,WR,363.0,2,456.0,,,,337.0,389.0,,467.0
@@ -481,12 +481,12 @@ willkacmarek,willkacmarek,Will Kacmarek,TE,371.0,1,549.0,,,,,371.0,,479.0
 tysimpson,tysimpson,Ty Simpson,QB,372.0,3,401.0,,297.0,,495.0,324.0,,480.0
 danielbellinger,danielbellinger,Daniel Bellinger,TE,372.0,3,394.0,,367.0,,416.0,333.0,,481.0
 olliegordon,olliegordon,Ollie Gordon,RB,372.33,3,328.0,,363.0,,422.0,332.0,,482.0
-damienmartinez,damienmartinez,Damien Martinez,RB,373.0,1,505.0,,,,373.0,,,483.0
-matthibner,matthibner,Matt Hibner,TE,373.0,2,478.0,,,,377.0,369.0,,484.0
+matthibner,matthibner,Matt Hibner,TE,373.0,2,478.0,,,,377.0,369.0,,483.0
+damienmartinez,damienmartinez,Damien Martinez,RB,373.0,1,505.0,,,,373.0,,,484.0
 brockwright,brockwright,Brock Wright,TE,373.33,3,403.0,,405.0,,345.0,370.0,,485.0
-tezjohnson,tezjohnson,Tez Johnson,WR,374.0,3,405.0,,334.0,,497.0,291.0,,486.0
-xaviersmith,xaviersmith,Xavier Smith,WR,374.0,1,551.0,,,,,374.0,,487.0
-mitchelltrubisky,mitchelltrubisky,Mitchell Trubisky,QB,374.0,1,510.0,,,,374.0,,,488.0
+mitchelltrubisky,mitchelltrubisky,Mitchell Trubisky,QB,374.0,1,510.0,,,,374.0,,,486.0
+tezjohnson,tezjohnson,Tez Johnson,WR,374.0,3,405.0,,334.0,,497.0,291.0,,487.0
+xaviersmith,xaviersmith,Xavier Smith,WR,374.0,1,551.0,,,,,374.0,,488.0
 kennypickett,kennypickett,Kenny Pickett,QB,374.33,3,410.0,,321.0,,394.0,408.0,,489.0
 josholiver,josholiver,Josh Oliver,TE,374.67,3,409.0,,396.0,,328.0,400.0,,490.0
 romanhemby,romanhemby,Roman Hemby,RB,375.0,1,539.0,,375.0,,,,,491.0
@@ -505,8 +505,8 @@ noahfant,noahfant,Noah Fant,TE,381.0,3,426.0,,364.0,,385.0,394.0,,503.0
 rileyleonard,rileyleonard,Riley Leonard,QB,382.5,2,469.0,,417.0,,348.0,,,504.0
 teddybridgewater,teddybridgewater,Teddy Bridgewater,QB,383.0,1,512.0,,,,383.0,,,505.0
 cadeklubnik,cadeklubnik,Cade Klubnik,QB,383.67,3,439.0,,409.0,,413.0,329.0,,506.0
-tahjbrooks,tahjbrooks,Tahj Brooks,RB,384.0,3,395.0,,284.0,,500.0,368.0,,507.0
-jalondaniels,jalondaniels,Jalon Daniels,QB,384.0,2,531.0,,431.0,,,337.0,,508.0
+jalondaniels,jalondaniels,Jalon Daniels,QB,384.0,2,531.0,,431.0,,,337.0,,507.0
+tahjbrooks,tahjbrooks,Tahj Brooks,RB,384.0,3,395.0,,284.0,,500.0,368.0,,508.0
 justinjoly,justinjoly,Justin Joly,TE,384.33,3,438.0,,402.0,,451.0,300.0,,509.0
 ashtondulin,ashtondulin,Ashton Dulin,WR,384.67,3,436.0,,377.0,,367.0,410.0,,510.0
 anthonyrichardson,anthonyrichardson,Anthony Richardson Sr.,QB,385.33,3,442.0,,379.0,,494.0,283.0,,511.0
@@ -514,8 +514,8 @@ adamtrautman,adamtrautman,Adam Trautman,TE,387.0,2,536.0,,434.0,,,340.0,,512.0
 ezekielelliott,ezekielelliott,Ezekiel Elliott,RB,388.0,1,553.0,,,,,388.0,,513.0
 tylerhuntley,tylerhuntley,Tyler Huntley,QB,388.33,3,450.0,,336.0,,469.0,360.0,,514.0
 nickwestbrookikhine,nickwestbrookikhine,Nick Westbrook-Ikhine,WR,389.0,3,461.0,,393.0,,427.0,347.0,,515.0
-jawharjordan,jawharjordan,Jawhar Jordan,RB,390.0,1,523.0,,,,390.0,,,516.0
-nateboerkircher,nateboerkircher,Nate Boerkircher,TE,390.0,2,537.0,,427.0,,,353.0,,517.0
+nateboerkircher,nateboerkircher,Nate Boerkircher,TE,390.0,2,537.0,,427.0,,,353.0,,516.0
+jawharjordan,jawharjordan,Jawhar Jordan,RB,390.0,1,523.0,,,,390.0,,,517.0
 olamidezaccheaus,olamidezaccheaus,Olamide Zaccheaus,WR,391.5,2,542.0,,385.0,,,398.0,,518.0
 elijahhiggins,elijahhiggins,Elijah Higgins,TE,392.0,3,468.0,,414.0,,384.0,378.0,,519.0
 tommytremble,tommytremble,Tommy Tremble,TE,392.0,3,460.0,,356.0,,428.0,392.0,,520.0
@@ -533,8 +533,8 @@ maxklare,maxklare,Max Klare,TE,400.67,3,491.0,,397.0,,453.0,352.0,,531.0
 tannerkoziol,tannerkoziol,Tanner Koziol,TE,404.5,2,546.0,,428.0,,,381.0,,532.0
 jammiller,jammiller,Jam Miller,RB,405.0,2,507.0,,438.0,,372.0,,,533.0
 spencerrattler,spencerrattler,Spencer Rattler,QB,406.67,3,498.0,,406.0,,412.0,402.0,,534.0
-tyrodtaylor,tyrodtaylor,Tyrod Taylor,QB,407.33,3,509.0,,426.0,,431.0,365.0,,535.0
-bensinnott,bensinnott,Ben Sinnott,TE,407.33,3,508.0,,424.0,,415.0,383.0,,536.0
+bensinnott,bensinnott,Ben Sinnott,TE,407.33,3,508.0,,424.0,,415.0,383.0,,535.0
+tyrodtaylor,tyrodtaylor,Tyrod Taylor,QB,407.33,3,509.0,,426.0,,431.0,365.0,,536.0
 taysomhill,taysomhill,Taysom Hill,TE,408.0,2,503.0,,418.0,,398.0,,,537.0
 oscardelp,oscardelp,Oscar Delp,TE,408.0,3,501.0,,338.0,,482.0,404.0,,538.0
 marcusmariota,marcusmariota,Marcus Mariota,QB,408.0,3,504.0,,376.0,,489.0,359.0,,539.0
