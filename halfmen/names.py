@@ -28,6 +28,14 @@ _ALIASES = {
     "nicksingleton": "nicholassingleton",
     "bamknight": "zonovanknight",
     "nathancarter": "natecarter",
+    # DraftSharks' Sleeper board uses full first names; every other source, and
+    # Sleeper's own rosters, use these.
+    "cameronskattebo": "camskattebo",
+    "cameronward": "camward",
+    "kennethgainwell": "kennygainwell",
+    "chigoziemokonkwo": "chigokonkwo",
+    "nathanieldell": "tankdell",
+    "andresborregales": "andyborregales",
 }
 
 

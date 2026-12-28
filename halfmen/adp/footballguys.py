@@ -14,14 +14,26 @@ from typing import List
 
 import pandas as pd
 
-from .base import PLATFORMS, POS_RE, AdpRow, clean_float, http_get
+from .base import PLATFORMS, POS_RE, AdpRow, OutOfSeason, clean_float, http_get
 
 SOURCE = "FootballGuys"
 _URL = "https://www.footballguys.com/adp"
 
 
+def _page_season(html: str) -> int:
+    """The year picked in the page's own season menu."""
+    menu = re.search(r'<select[^>]*name="season".*?</select>', html, re.S)
+    got = re.search(r'<option value="(\d{4})"[^>]*\bselected\b', menu.group(0)) if menu else None
+    if not got:
+        raise ValueError("FootballGuys: the page does not say which season it is")
+    return int(got.group(1))
+
+
 def fetch(season: int, scoring: str = "ppr") -> List[AdpRow]:
     html = http_get(_URL).text
+    showing = _page_season(html)
+    if showing != int(season):
+        raise OutOfSeason(f"FootballGuys is showing {showing}, not {season}")
     tables = pd.read_html(io.StringIO(html))
     if not tables:
         raise ValueError("FootballGuys: no tables found (likely JS-rendered)")

@@ -14,7 +14,7 @@ import pandas as pd
 
 from .. import config, sleeper
 from ..names import normalize_name
-from .base import AdpRow
+from .base import AdpRow, OutOfSeason
 from . import espn, fantasypros, footballguys, draftsharks
 
 # Providers keyed by their config toggle name.
@@ -47,6 +47,8 @@ def collect_rows(season: int, scoring: str) -> (List[AdpRow], Dict[str, str]):
         try:
             got = active[key](season, scoring)
             return key, got, f"ok ({len(got)} rows)"
+        except OutOfSeason as e:
+            return key, [], f"out of season: {e}"
         except Exception as e:  # noqa: BLE001
             return key, [], f"FAILED: {type(e).__name__}: {e}"
 
@@ -94,10 +96,50 @@ def _fill_positions(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+# When each platform's 2026 numbers last moved, read off the git history of
+# data/adp_2026.csv: the job only started writing this down in December.
+_LAST_MOVED = {2026: {"CBS": "2026-09-11", "NFFC": "2026-09-11", "DraftKings": "2026-09-10",
+                      "Drafters": "2026-09-10", "Underdog": "2026-09-10",
+                      "FootballGuys": "2026-09-24"}}
+
+
+def _platforms(season: int, rows: List[AdpRow], before: pd.DataFrame, old: dict, today: str) -> dict:
+    """{source: {rows, as_of, moved}}. `as_of` is the site's own date; `moved`
+    is the last day its numbers changed, for the sites that give none."""
+    out: Dict[str, dict] = {}
+    for src in sorted({r.source for r in rows}):
+        mine = [r for r in rows if r.source == src]
+        was = {}
+        if src in before.columns:
+            was = {normalize_name(str(n)): v for n, v in zip(before["name"], before[src]) if pd.notna(v)}
+        shared = [(r.adp, was[k]) for r in mine for k in [normalize_name(r.name)] if k in was]
+        # a respelled name or two is not a new set of numbers
+        changed = sum(abs(a - b) > 0.01 for a, b in shared) > 5 or not shared
+        moved = today
+        if not changed:
+            moved = ((old.get("platforms") or {}).get(src) or {}).get("moved") \
+                or _LAST_MOVED.get(int(season), {}).get(src)
+        out[src] = {"rows": len(mine), "as_of": max((r.as_of for r in mine if r.as_of), default=None),
+                    "moved": moved}
+    return out
+
+
 def build(season: int | None = None, scoring: str | None = None) -> pd.DataFrame:
     season = season or config.current_season()
     scoring = scoring or config.league().get("scoring", "ppr")
     rows, status = collect_rows(season, scoring)
+
+    # A board that has lost most of its sources is a different board, and every
+    # rank on it moves. Keep the last good one and say so.
+    now = dt.datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    old = load_meta(season)
+    was = set(old.get("sources") or []) - AGGREGATE_SOURCES
+    got = {r.source for r in rows} - AGGREGATE_SOURCES
+    if not rows or len(got) * 2 < len(was):
+        old.update(season=season, scoring=scoring, status=status, checked_utc=now, held=True)
+        config.DATA_DIR.mkdir(exist_ok=True)
+        (config.DATA_DIR / f"adp_{season}_meta.json").write_text(json.dumps(old, indent=2))
+        return load(season)
 
     # Group rows by player name only (positions are reported inconsistently
     # across sources, which would otherwise split one player into two rows).
@@ -148,12 +190,15 @@ def build(season: int | None = None, scoring: str | None = None) -> pd.DataFrame
 
     config.DATA_DIR.mkdir(exist_ok=True)
     out = config.DATA_DIR / f"adp_{season}.csv"
+    platforms = _platforms(season, rows, load(season), old, now[:10])
     df.to_csv(out, index=False)
     meta = {
         "season": season,
         "scoring": scoring,
-        "updated_utc": dt.datetime.utcnow().isoformat(timespec="seconds") + "Z",
+        "updated_utc": now,
+        "checked_utc": now,
         "sources": sorted(all_sources),
+        "platforms": platforms,
         "status": status,
         "players": len(df),
     }

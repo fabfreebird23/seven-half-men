@@ -4,14 +4,18 @@ The default response caps players, so we send an X-Fantasy-Filter header to pull
 the full board sorted by PPR draft rank. averageDraftPosition is 0 in the early
 offseason before drafts populate it; we drop zeros. Once draft season is over
 it goes the other way: every player reads the same number (170.0), which says
-nothing about anyone and drags down whoever ESPN lists, so that's an error too.
+nothing about anyone and drags down whoever ESPN lists. Both are out of season.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
+from collections import Counter
 from typing import List
 
-from .base import AdpRow, http_get
+import requests
+
+from .base import AdpRow, OutOfSeason, http_get
 
 SOURCE = "ESPN"
 _HOST = "https://lm-api-reads.fantasy.espn.com"
@@ -52,10 +56,17 @@ def fetch(season: int, scoring: str = "ppr") -> List[AdpRow]:
             "sortDraftRanks": {"sortPriority": 1, "value": rank_type},
         }
     }
-    resp = http_get(
-        _URL.format(season=season),
-        headers={"X-Fantasy-Filter": json.dumps(flt)},
-    )
+    try:
+        resp = http_get(
+            _URL.format(season=season),
+            headers={"X-Fantasy-Filter": json.dumps(flt)},
+        )
+    except requests.HTTPError as e:
+        # ESPN 404s a season it has not opened. By July a 404 is a real fault.
+        if e.response is not None and e.response.status_code == 404 \
+                and dt.date.today() < dt.date(int(season), 7, 1):
+            raise OutOfSeason(f"ESPN has not opened {season}") from e
+        raise
     data = resp.json()
     rows: List[AdpRow] = []
     for item in data.get("players", []):
@@ -72,6 +83,11 @@ def fetch(season: int, scoring: str = "ppr") -> List[AdpRow]:
                 adp=float(adp),
             )
         )
-    if len(rows) > 1 and len({r.adp for r in rows}) == 1:
-        raise ValueError(f"ESPN: every player has the same ADP ({rows[0].adp:g}); not in draft season")
+    if not rows:
+        raise OutOfSeason(f"ESPN has no {season} draft positions yet")
+    # The last few undrafted players share a number in August too, so ask
+    # whether MOST of the board does.
+    flat, n = Counter(r.adp for r in rows).most_common(1)[0]
+    if len(rows) > 1 and n > len(rows) / 2:
+        raise OutOfSeason(f"ESPN lists {n} of {len(rows)} players at {flat:g}; drafts are over")
     return rows

@@ -96,6 +96,13 @@ def projected(n_teams: int = 10, ppr: float = 1.0) -> Dict[str, dict]:
     return out
 
 
+def as_of() -> Optional[float]:
+    """When this league's projection was fetched (epoch), None if there is none.
+    A fetch that fails falls back to the last file, so this can be old."""
+    p = config.DATA_DIR / f"nextyear_fc_{int(config.league()['teams'])}_{league_ppr()}.json"
+    return p.stat().st_mtime if p.exists() else None
+
+
 def league_ppr() -> float:
     """This league's points per reception, read off Sleeper (PPR if unknown)."""
     try:

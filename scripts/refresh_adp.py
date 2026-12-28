@@ -20,10 +20,16 @@ def main() -> int:
     df = consensus.build(season, scoring)
     meta = consensus.load_meta(season)
     for k, v in meta.get("status", {}).items():
-        tag = "OK " if v.startswith("ok") else "OFF" if v == "disabled" else "ERR"
+        tag = ("OK " if v.startswith("ok") else "OFF" if v == "disabled"
+               else "OUT" if v.startswith("out of season") else "ERR")
         print(f"  {tag} {k}: {v}")
+    if meta.get("held"):
+        # Out of season is nobody's fault. A source that broke is worth a red run.
+        broken = any(v.startswith("FAILED") for v in meta["status"].values())
+        print(f"Too few sources to rebuild the board; kept the {len(df)} players from "
+              f"{meta.get('updated_utc') or 'nowhere'}.")
+        return 1 if broken else 0
     print(f"Wrote {len(df)} players · sources: {', '.join(meta.get('sources', []))}")
-    # Fail the job only if every source died.
     ok = any(v.startswith("ok") for v in meta.get("status", {}).values())
     if ok:
         days = consensus.snapshot(season)

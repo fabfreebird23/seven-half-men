@@ -41,6 +41,12 @@ class AdpRow:
     position: str
     team: str
     adp: float          # overall average draft position / pick number
+    as_of: Optional[str] = None   # the date the site puts on its numbers, if any
+
+
+class OutOfSeason(Exception):
+    """The site answered, but has no ADP for the season asked for: drafts are
+    over, or it has moved on to another year. Not a failure, and never a number."""
 
 
 def http_get(url: str, headers: Optional[dict] = None, timeout: int = 25) -> requests.Response:

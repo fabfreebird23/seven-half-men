@@ -4173,6 +4173,20 @@ def three_year_surplus(draft_round, becomes):
     return sum((c - becomes) for c in contract_path(draft_round, becomes) if c)
 
 
+def render_adp_sources() -> None:
+    """Which season the ADP above is from, and how each source is doing."""
+    from halfmen import adp_sources
+    theme.bar("Where these numbers come from", "season, date and status of each source")
+    st.markdown('<div class="note" style="margin-bottom:10px">%s</div>'
+                % adp_sources.note(adp_sources.projection()), unsafe_allow_html=True)
+    ledger_table(
+        ["Source", "Season", "Last changed", "Status"],
+        [['<div style="font-weight:650">%s</div>' % esc(r["name"]), esc(r["season"]) or "&mdash;",
+          esc(r["when"]) or "&mdash;",
+          esc(r["status"]) + ('<div class="tiny">%s</div>' % esc(r["why"]) if r["why"] else "")]
+         for r in adp_sources.rows()])
+
+
 def render_keepers(leaf=None):
     kr = config.keeper_rules()
     # Only true before the draft: once rosters exist the slip below is priced
@@ -4260,6 +4274,7 @@ def render_keepers(leaf=None):
         else:
             st.markdown('<div class="banner">Nobody at those positions in round %d.</div>' % rd,
                         unsafe_allow_html=True)
+        render_adp_sources()
 
         # ---- live slip (only once there is a roster to build one from) ----------
 

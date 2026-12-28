@@ -8,6 +8,7 @@ which depends on our team count and round count, not on anyone else's.
 from __future__ import annotations
 
 import csv
+import json
 import math
 from functools import lru_cache
 from typing import Dict, Optional
@@ -100,16 +101,18 @@ def adp_round_for_player(player: dict, season: int = None,
     return adp_round(full.strip(), season, rounds)
 
 
-def freshness(season: int = None) -> Optional[str]:
-    import json
-    season = season or config.season()
-    p = config.DATA_DIR / ("adp_%d_meta.json" % season)
-    if not p.exists():
-        return None
+def meta(season: int = None) -> dict:
+    """What the daily job wrote down about each source."""
+    p = config.DATA_DIR / ("adp_%d_meta.json" % (season or config.season()))
     try:
-        return json.loads(p.read_text()).get("generated_at")
-    except ValueError:
-        return None
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def freshness(season: int = None) -> Optional[str]:
+    """When the board was last rebuilt (UTC)."""
+    return meta(season).get("updated_utc")
 
 
 def size(season: int = None) -> int:

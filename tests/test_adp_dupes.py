@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from halfmen import adp_board, config, sleeper
+from halfmen import adp_board, config, nextyear, sleeper
 from halfmen.names import normalize_name
 
 
@@ -63,9 +63,48 @@ def test_a_collision_keeps_the_better_sourced_row():
     assert adp_board._rank_beats({"rank": 5.0, "sources": 3}, {"rank": 9.0, "sources": 3})
 
 
-def test_every_rostered_player_resolves_to_the_board():
-    """A rostered player the board cannot find is priced as if he were free,
-    which is the exact bug this file exists for. Skips when Sleeper is
+def _unpriced(pids, pmap, table, projected):
+    """Rostered players nothing has a price for, or whom the preseason board
+    lists under a spelling we do not match.
+
+    Keepers are priced on the next-season projection first and the board second
+    (valueboard._next_round), so a player who was undrafted in August and earned
+    a spot since is fine as long as the projection has him. The projection is
+    keyed by Sleeper id, though, so it would hide a split name: a board row with
+    his surname, position and first letter still counts against him."""
+    def sig(name, pos):
+        parts = re.sub(r"[^a-z ]", "", name.lower()).split()
+        while len(parts) > 2 and parts[-1] in ("jr", "sr", "ii", "iii", "iv", "v"):
+            parts.pop()
+        return parts[0][:1], parts[-1], pos
+
+    board = {sig(r["name"], r["position"]): r["name"] for r in table.values() if r["name"].strip()}
+    out = []
+    for pid in pids:
+        p = pmap.get(str(pid)) or {}
+        full = p.get("full_name")
+        if not full or normalize_name(full) in table:
+            continue
+        twin = board.get(sig(full, p.get("position")))
+        if twin:
+            out.append("%s (on the board as %s?)" % (full, twin))
+        elif str(pid) not in projected:
+            out.append(full)
+    return out
+
+
+def test_what_counts_as_unpriced():
+    table = {"kenwalker": {"name": "Ken Walker", "position": "RB"}}
+    pmap = {"1": {"full_name": "Kenneth Walker III", "position": "RB"},
+            "2": {"full_name": "Harrison Wallace III", "position": "WR"}}
+    assert _unpriced(["1"], pmap, table, {"1": {}}) == ["Kenneth Walker III (on the board as Ken Walker?)"]
+    assert _unpriced(["2"], pmap, table, {"2": {}}) == []
+    assert _unpriced(["2"], pmap, table, {}) == ["Harrison Wallace III"]
+
+
+def test_every_rostered_player_has_a_market_price():
+    """A rostered player nothing can price is priced as if he were free, which
+    is the exact bug this file exists for. Skips when Sleeper is
     unreachable rather than failing the suite on a network blip."""
     try:
         pmap = sleeper.get_players()
@@ -77,10 +116,16 @@ def test_every_rostered_player_resolves_to_the_board():
     table = adp_board.table()
     if not table:
         return
-    missing = []
-    for r in rosters:
-        for pid in (r.get("players") or []):
-            full = (pmap.get(str(pid)) or {}).get("full_name")
-            if full and normalize_name(full) not in table:
-                missing.append(full)
-    assert not missing, "not on the consensus board: %s" % ", ".join(sorted(set(missing))[:10])
+    projected = nextyear.projected(int(config.league()["teams"]), nextyear.league_ppr())
+    if not projected:                                   # FantasyCalc is down too
+        return
+    pids = [pid for r in rosters for pid in (r.get("players") or [])]
+    missing = _unpriced(pids, pmap, table, projected)
+    assert not missing, "no market price for: %s" % ", ".join(sorted(set(missing))[:10])
+
+
+def test_draftsharks_full_first_names_land_on_the_rostered_player():
+    for full, ours in (("Cameron Skattebo", "Cam Skattebo"), ("Cameron Ward", "Cam Ward"),
+                       ("Kenneth Gainwell", "Kenny Gainwell"), ("Chigoziem Okonkwo", "Chig Okonkwo"),
+                       ("Nathaniel Dell", "Tank Dell"), ("Andres Borregales", "Andy Borregales")):
+        assert normalize_name(full) == normalize_name(ours)
