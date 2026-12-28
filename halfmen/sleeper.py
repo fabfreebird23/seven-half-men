@@ -35,9 +35,11 @@ def _get(path: str) -> Any:
     raise last
 
 
-def _disk(key: str, ttl: int, fetch):
+def _disk(key: str, ttl: int, fetch, fresh: bool = False):
+    """`fresh` asks Sleeper whatever the copy's age, and raises if it will not
+    answer. For checking something before it is saved."""
     p = config.DATA_DIR / ("cache_%s.json" % key)
-    if p.exists() and (time.time() - p.stat().st_mtime) < ttl:
+    if not fresh and p.exists() and (time.time() - p.stat().st_mtime) < ttl:
         try:
             return json.loads(p.read_text())
         except ValueError:
@@ -45,7 +47,7 @@ def _disk(key: str, ttl: int, fetch):
     try:
         data = fetch()
     except Exception:
-        if p.exists():
+        if p.exists() and not fresh:
             return json.loads(p.read_text())
         raise
     config.DATA_DIR.mkdir(exist_ok=True)
@@ -61,15 +63,15 @@ def get_users(league_id: str) -> List[Dict[str, Any]]:
     return _disk("users_%s" % league_id, 3600, lambda: _get("league/%s/users" % league_id))
 
 
-def get_rosters(league_id: str) -> List[Dict[str, Any]]:
-    return _disk("rosters_%s" % league_id, 1800, lambda: _get("league/%s/rosters" % league_id))
+def get_rosters(league_id: str, fresh: bool = False) -> List[Dict[str, Any]]:
+    return _disk("rosters_%s" % league_id, 1800, lambda: _get("league/%s/rosters" % league_id), fresh)
 
 
-def get_traded_picks(league_id: str, ttl: int = 1800) -> List[Dict[str, Any]]:
+def get_traded_picks(league_id: str, ttl: int = 1800, fresh: bool = False) -> List[Dict[str, Any]]:
     """`ttl` drops to a couple of minutes in an open draft room, where a pick can
     change hands an hour before it is on the clock."""
     return _disk("traded_%s" % league_id, ttl,
-                 lambda: _get("league/%s/traded_picks" % league_id) or [])
+                 lambda: _get("league/%s/traded_picks" % league_id) or [], fresh)
 
 
 def get_drafts(league_id: str) -> List[Dict[str, Any]]:

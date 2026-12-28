@@ -63,7 +63,7 @@ with sys.__dict__.setdefault("_halfmen_lock", threading.RLock()):
 
     from halfmen import (adp_board, agenda, config, draftboard, engine, history, lottery,
                          live, minutes, nav, voice, phase, playoff_home, playoffs, playoffs_view, recap, cover,
-                         gameday, picklist, picks, pot, remote, rulebook, season, sleeper, stakes, storage,
+                         gameday, picklist, picks, pot, remote, rulebook, season, sleeper, slips, stakes, storage,
                          taxi, theme, tradeblock, valueboard)
 
 st.set_page_config(page_title="7½ Men", page_icon="🏈", layout="wide")
@@ -234,13 +234,30 @@ def first_draw() -> dict:
     return saved or st.session_state.get("first_draw") or {}
 
 
-def submitted_keepers(year: int) -> dict:
-    """owner_id -> slip entries, for the slips that spend `year`'s picks. Empty
-    until the first one is filed."""
+def filed_slips(year: int) -> dict:
+    """owner_id -> the slip he filed for `year`'s draft. A team that filed and
+    keeps nobody is in here; one that has not filed is not."""
     try:
-        return {o: rows for o, rows in storage.slips(storage.load(year)).items() if rows}
+        return storage.teams(storage.load(year))
     except Exception:
         return {}
+
+
+def slips_open_to_all(year: int) -> bool:
+    """Whether every team's keepers may be shown. Until they lock, a page shows
+    the keepers of the team it is being viewed as, and who else has filed."""
+    try:
+        return slips.locked(year, storage.load(year))
+    except Exception:
+        return False
+
+
+def filed_line(year: int) -> str:
+    done = filed_slips(year)
+    waiting = [esc(_first(o)) for o in owner_ids() if o not in done]
+    return "%d of %d teams have filed keepers.%s" % (
+        len(owner_ids()) - len(waiting), len(owner_ids()),
+        " Not yet: %s." % ", ".join(waiting) if waiting else "")
 
 
 def next_draft_year() -> int:
@@ -294,17 +311,6 @@ def player_data_warning() -> None:
         'fetching it from Sleeper. Positions, ages and anything derived from them will be '
         'blank or missing until it lands &mdash; give it a moment and refresh. Nothing is '
         'broken and nothing you see is a rule.</div>', unsafe_allow_html=True)
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def keeper_picks() -> Dict[str, Counter]:
-    """Who holds what in NEXT season's draft, which is the one a keeper is paid
-    for in. This season's picks were spent in August."""
-    try:
-        return draftboard.owned_rounds(LG, SEASON + 1)
-    except Exception:
-        rounds = config.keeper_rounds()
-        return {o: Counter({r: 1 for r in range(1, rounds + 1)}) for o in config.managers()}
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -634,7 +640,9 @@ def my_situation(view: str) -> dict:
     if priced:
         out["best"] = max(priced, key=lambda x: x["surplus"])
         out["worst"] = min(priced, key=lambda x: x["surplus"])
-    out["kept"] = len(submitted_keepers(next_draft_year()).get(str(view)) or [])
+    slip = filed_slips(next_draft_year()).get(str(view))
+    out["filed"] = slip is not None
+    out["kept"] = len((slip or {}).get("entries") or [])
 
     try:
         bay = taxi.build(LG, SEASON, page_history()).get(str(view))
@@ -759,7 +767,7 @@ def my_card(view: str) -> None:
         off=left_faab == budget))
     parts.append(meter(
         "Keepers in", "%d<small>/%d</small>" % (sit["kept"], total_keepers),
-        "on your slip",
+        "keeping nobody" if sit["filed"] and not sit["kept"] else "on your slip",
         pips=["var(--acc2)" if i < sit["kept"] else None for i in range(total_keepers)],
         color="var(--acc2)", off=not sit["kept"]))
     # An expiring pod is coloured apart: "2 of 2" and "2 of 2 with a decision to
@@ -3100,23 +3108,203 @@ def _keeper_card_html(r: dict) -> str:
             f'<div class="kc-how">{r["how"] or "&nbsp;"} &middot; {adp}</div></div>{val}</div>')
 
 
-def _render_slip_taxi(parked: list, squad: list, up_key: str, pmap: dict) -> None:
-    """The taxi spots, under the keepers they are not part of. Bringing somebody
-    up is a preview, like the rest of the page: it re-prices the slip above and
-    saves nothing."""
-    slots = int(config.taxi_rules()["slots"])
-    left = slots - len(parked)
-    theme.bar("Your taxi in %d" % (SEASON + 1), "%d of %d spots &middot; free, and outside your %d keepers" % (
-        len(parked), slots, int(config.keeper_rules()["total"])))
-    st.markdown("".join(contract_card(p) for p in parked) + (
-        '<div class="banner"><b>%d open spot%s.</b> Only a rookie you draft in %d can fill %s.</div>' % (
-            left, "" if left == 1 else "s", SEASON + 1, "it" if left == 1 else "one") if left else ""),
+_SLOT_LABEL = {"rookie": "Rookie slot", "regular": "Keep", "franchise": "Franchise", "taxi": "Taxi"}
+_LET_GO = "Let go"
+
+
+def _when(stamp) -> str:
+    """A saved UTC stamp, or a datetime, in the league's own time."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    if not hasattr(stamp, "astimezone"):
+        try:
+            stamp = _dt.datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc)
+        except ValueError:
+            return ""
+    zone = ZoneInfo(config.league().get("keeper_timezone") or "America/Indiana/Indianapolis")
+    return stamp.astimezone(zone).strftime("%a %-d %b, %-I:%M %p")
+
+
+def _slip_pick(f, pid: str, choice: str, price) -> None:
+    """One player: what he costs, and the buttons for what to do with him."""
+    meta = f.pmap.get(pid) or {}
+    can = slips.options(f, pid)
+    if price is not None and price.final_round:
+        cost = "<b>R%d</b>%s" % (price.final_round, " &middot; bumped from R%d" % price.base_round if price.bumped else "")
+    elif choice == "taxi":
+        cost = "<b>Free</b> on taxi"
+    else:
+        alone = []
+        for slot in (x for x in can if x != "taxi"):
+            q = next(iter(slips.price(f, {pid: slot})), None)
+            if q and q.final_round:
+                alone.append("R%d%s" % (q.final_round, " in a rookie slot" if slot == "rookie" else ""))
+        if "taxi" in can:
+            alone.append("free on taxi")
+        cost = "would cost " + " or ".join(alone) if alone else "can&rsquo;t be kept"
+    c1, c2 = st.columns([3, 2], vertical_alignment="center")
+    with c1:
+        st.markdown('<div class="kpick%s">%s<div><b>%s</b><span>%s &middot; %s &middot; %s</span></div></div>' % (
+            " on" if choice else "", _headshot(pid), esc(f.name(pid)), esc(meta.get("position") or ""),
+            esc(meta.get("team") or "FA"), cost), unsafe_allow_html=True)
+    with c2:
+        if can:
+            st.segmented_control(f.name(pid), [_SLOT_LABEL[x] for x in can] + [_LET_GO],
+                                 key="ks_%s_%s" % (f.owner, pid), label_visibility="collapsed")
+
+
+def _suggested(f) -> Dict[str, str]:
+    """The best legal slip, with everybody who can stay on taxi left there."""
+    active = [p for p in f.roster if p not in f.staying]
+    best = {str(p.player_id): p.kind for p in valueboard.slip(active, f.owned, hist=f.hist, pmap=f.pmap)
+            if p.eligible}
+    return {**best, **{p: "taxi" for p in f.staying}}
+
+
+def _slip_set(owner: str, roster: list, choices: dict) -> None:
+    for pid in roster:
+        st.session_state["ks_%s_%s" % (owner, pid)] = _SLOT_LABEL.get(choices.get(pid), _LET_GO)
+
+
+def _save_slip(year: int, choices: dict) -> None:
+    try:
+        with st.spinner("Checking with Sleeper and saving\u2026"):
+            slips.file(VIEW, choices, year, LG)
+    except storage.Refused as no:
+        st.session_state["slip_said"] = ("bad", "Not saved. %s" % no)
+    except Exception as exc:          # noqa: BLE001
+        st.session_state["slip_said"] = ("bad", "Not saved: GitHub did not take it. What you filed before, if "
+                                                "anything, still stands. Try again in a minute. (%s)" % type(exc).__name__)
+    else:
+        st.session_state["slip_said"] = ("good", "Saved.")
+    st.rerun()
+
+
+def render_slip_editor() -> None:
+    """Choose keepers, see what they cost, and file them. The page only offers
+    and explains: slips.file decides what can be saved, from Sleeper, again."""
+    year = SEASON + 1
+    kr = config.keeper_rules()
+    f = slips.facts(VIEW, year, LG, hist=page_history(), pmap=players_map())
+    value_rows()                      # installs the keeper-value curve
+    try:
+        data = storage.load(year)
+    except Exception:                 # noqa: BLE001
+        data = {}
+    mine, final = storage.teams(data).get(VIEW), slips.locked(year, data)
+    filed = slips.choices_of(mine) if mine is not None else None
+
+    if filed is not None and not final:       # whoever has left is flagged below, not an unsaved change
+        filed = {p: x for p, x in filed.items() if p in f.roster}
+    start = filed if filed is not None else {} if final else _suggested(f)
+    if ("ks_%s" % VIEW) not in st.session_state:
+        st.session_state["ks_%s" % VIEW] = True
+        _slip_set(VIEW, f.roster, start)
+    back = {v: k for k, v in _SLOT_LABEL.items()}
+    choices = filed or {} if final else {
+        p: back[st.session_state["ks_%s_%s" % (VIEW, p)]] for p in f.roster
+        if st.session_state.get("ks_%s_%s" % (VIEW, p)) in back}
+    here = {p: x for p, x in choices.items() if p in f.roster and x in slips.options(f, p)}
+    priced = slips.price(f, here)
+    by = {str(p.player_id): p for p in priced}
+    errs = [] if final else slips.problems(f, choices)
+
+    n = Counter("rookie" if x == "rookie" else "taxi" if x == "taxi" else "regular" for x in choices.values())
+    best = max(priced, key=lambda p: p.surplus or -99, default=None)
+    st.markdown(_bh("ink", "Your slip · %d of %d keepers · %d of %d regular, %d of %d rookie" % (
+        n["regular"] + n["rookie"], int(kr["total"]), n["regular"], int(kr["regular"]), n["rookie"], int(kr["rookie"]))
+                    + (" · %d on taxi" % n["taxi"] if n["taxi"] else ""),
+                    theme.signed(engine.total_surplus(priced)),
+                    "keeper value across the slip" + (
+                        f' — <b>{esc(best.name)}</b> at R{best.final_round} is the best of it'
+                        if best and best.final_round else ""),
+                    photo=best.player_id if best else None), unsafe_allow_html=True)
+
+    when = slips.deadline(year)
+    stand = ("Filed %s." % _when(mine.get("submitted_at")) if mine is not None else
+             "Nothing was filed, so nobody is kept." if final else
+             "<b>Not filed.</b> What is below is a suggestion until you save it.")
+    if mine is not None and not final and filed != choices:
+        stand += " <b>You have changes that are not saved.</b>"
+    elif mine is not None and not (mine.get("entries")):
+        stand += " <b>Keeping nobody.</b>"
+    st.markdown('<div class="banner">%s %s %s</div>' % (
+        stand,
+        "Keepers are locked." if final else
+        "Due %s. You can change it until then." % _when(when) if when else
+        "No deadline is set yet, so you can still change it.",
+        filed_line(year) + ("" if final else " The site tells other teams that you filed, not who you kept, until keepers lock.")),
         unsafe_allow_html=True)
-    if squad:
-        st.multiselect("Bring up from taxi", squad, key=up_key, placeholder="Nobody. They stay on taxi",
-                       format_func=lambda x: (pmap.get(x) or {}).get("full_name") or x,
-                       help="Shows what he costs on the active roster. A promotion is permanent, "
-                            "and nothing here is saved or sent to Sleeper.")
+    changed = slips.review(mine, f) if mine is not None else []
+    if changed:
+        for line in changed:
+            st.markdown('<div class="banner" style="border-color:var(--warn)"><b>Since you filed:</b> %s%s</div>' % (
+                esc(line), "" if final else " Your slip is as you left it. Save again to update it."),
+                unsafe_allow_html=True)
+
+    if final:
+        _slip_cards(mine, f)
+    else:
+        theme.bar("Choose your keepers", "%d regular &middot; %d rookie &middot; %d taxi" % (
+            int(kr["regular"]), int(kr["rookie"]), int(config.taxi_rules()["slots"])))
+        value = {str(x["player_id"]): x["surplus"] if x["surplus"] is not None else -99 for x in value_rows()}
+        with st.container(key="kpicks"):
+            for pid in sorted(f.roster, key=lambda p: -value.get(p, -99)):
+                _slip_pick(f, pid, choices.get(pid, ""), by.get(pid))
+        theme.bar("What you are filing", "for the %d draft" % year)
+        st.markdown("".join(contract_card(p) for p in priced) or
+                    '<div class="banner"><b>No keepers.</b> Saving this keeps nobody.</div>', unsafe_allow_html=True)
+        parked = [p for p, x in here.items() if x == "taxi"]
+        spots = int(config.taxi_rules()["slots"])
+        theme.bar("Your taxi in %d" % year, "%d of %d spots &middot; free, and outside your %d keepers" % (
+            len(parked), spots, int(kr["total"])))
+        st.markdown("".join(contract_card(valueboard.price_for(p, hist=f.hist, pmap=f.pmap, stays_on_taxi=True))
+                            for p in parked) + (
+            '<div class="banner"><b>%d open spot%s.</b> Only a rookie you draft in %d can fill %s.</div>' % (
+                spots - len(parked), "" if spots - len(parked) == 1 else "s", year,
+                "it" if spots - len(parked) == 1 else "one") if len(parked) < spots else ""),
+            unsafe_allow_html=True)
+        for e in errs:
+            st.markdown('<div class="banner" style="border-color:var(--bad);color:var(--bad)">%s</div>' % esc(e),
+                        unsafe_allow_html=True)
+        said = st.session_state.pop("slip_said", None)
+        if said:
+            st.markdown('<div class="banner" style="border-color:var(--%s)" role="status"><b>%s</b></div>' % (
+                said[0], esc(said[1])), unsafe_allow_html=True)
+        if not _qp("team"):
+            # A bare link opens on the default team, and must not file for it.
+            st.markdown('<div class="tiny" style="margin:8px 0">Pick your team to save.</div>'
+                        + _picker_html(compact=True), unsafe_allow_html=True)
+        else:
+            c1, c2, c3 = st.columns([2, 1, 1])
+            if c1.button("Save %s\u2019s slip%s" % (_first(VIEW), "" if priced else ": keep nobody"),
+                         type="primary", disabled=bool(errs) or (filed == choices and not changed), use_container_width=True,
+                         key="slip_save"):
+                _save_slip(year, choices)
+            c2.button("Use the suggestion", use_container_width=True, key="slip_suggest",
+                      on_click=_slip_set, args=(VIEW, f.roster, _suggested(f)))
+            if filed is not None:
+                c3.button("Back to what I filed", use_container_width=True, key="slip_back",
+                          on_click=_slip_set, args=(VIEW, f.roster, filed), disabled=filed == choices)
+        storage_note()
+
+    # Everybody whose status the page moved: off taxi, or into another slot.
+    moved = {p: by.get(p) or engine.allocate([valueboard.price_for(p, hist=f.hist, pmap=f.pmap)], f.owned)[0]
+             for p in f.staying if choices.get(p) != "taxi"}
+    _render_slip_outlook(VIEW, by, moved)
+
+
+def _slip_cards(mine, f) -> None:
+    """A locked slip, at the prices it was filed with."""
+    rows = [(e.get("name") or f.name(e["player_id"]), "R%d" % e["round"] if e.get("round") else "&mdash;",
+             {"rookie": "Rookie keeper", "franchise": "Franchise"}.get(e["kind"], "Regular keeper"))
+            for e in (mine or {}).get("entries") or []] + [
+            (f.name(p), "Free", "Stays on taxi") for p in (mine or {}).get("taxi") or []]
+    if rows:
+        theme.bar("Your keepers", "as filed")
+        ledger_table(["Player", "Cost", ""], [[
+            '<div style="font-weight:650">%s</div>' % esc(a), '<span class="mono">%s</span>' % b,
+            '<span class="tiny">%s</span>' % c] for a, b, c in rows])
 
 
 def _render_slip_outlook(me: str, on_slip: Dict[str, "engine.Price"],
@@ -4349,44 +4537,15 @@ def render_keepers(leaf=None):
                 'bump rule and the franchise optimiser are all wired and unit-tested — they just have '
                 'nothing to price yet.</div>' % SEASON, unsafe_allow_html=True)
         else:
-            pmap = players_map()
-            hist = history.build(LG)
-            owned = keeper_picks().get(VIEW, Counter())
-            value_rows()              # installs the keeper-value curve
-            # Taxi carries over free, so those players sit in their own spots
-            # and take no keeper slot or pick - unless he brings one up.
-            stay = taxi.staying((my_roster or {}).get("taxi"), hist, SEASON)
-            up_key = f"slip_up_{VIEW}"
-            up = [x for x in st.session_state.get(up_key, []) if x in stay]
-            squad, stay = stay, [x for x in stay if x not in up]
-            active = [str(x) for x in my_players if str(x) not in stay]
-            slip = valueboard.slip(active, owned, hist=hist, pmap=pmap)
-            parked = [valueboard.price_for(x, hist=hist, pmap=pmap, stays_on_taxi=True) for x in stay]
-            _n = Counter("rookie" if p_.kind == "rookie" else "regular" for p_ in slip)
-            _tot = engine.total_surplus(slip)
-            _best = max(slip, key=lambda p: p.surplus or -99, default=None)
-            st.markdown(_bh("ink", "Your slip · %d of %d keepers · %d of %d regular, %d of %d rookie" % (
-                len(slip), int(kr["total"]), _n["regular"], int(kr["regular"]), _n["rookie"], int(kr["rookie"]))
-                            + (" · %d on taxi" % len(stay) if stay else ""),
-                            theme.signed(_tot),
-                            "keeper value across the slip" + (
-                                f' — <b>{esc(_best.name)}</b> at R{_best.final_round} is the best of it'
-                                if _best and _best.final_round else ""),
-                            photo=_best.player_id if _best else None), unsafe_allow_html=True)
-            st.markdown("".join(contract_card(p) for p in slip), unsafe_allow_html=True)
-            errs = engine.validate(slip, owned)
-            if errs:
-                for e in errs:
-                    st.markdown('<div class="banner" style="border-color:var(--bad);'
-                                'color:var(--bad)">%s</div>' % esc(e), unsafe_allow_html=True)
-            _render_slip_taxi(parked, squad, up_key, pmap)
-            on_slip = {str(p_.player_id): p_ for p_ in slip}
-            repriced = {}
-            for x in up:
-                repriced[x] = on_slip.get(x) or engine.allocate(
-                    [valueboard.price_for(x, hist=hist, pmap=pmap)], owned)[0]
-            _render_slip_outlook(VIEW, on_slip, repriced)
-
+            if next_draft_year() == SEASON + 1:
+                render_slip_editor()
+            else:
+                # The site has moved on to the draft's own year, and every price
+                # here would be for the draft after it.
+                f = slips.facts(VIEW, SEASON, LG, hist=page_history(), pmap=players_map())
+                _slip_cards(filed_slips(SEASON).get(VIEW), f)
+                st.markdown('<div class="banner"><b>Keepers for the %d draft are closed.</b> They open for '
+                            '%d once this draft is done.</div>' % (SEASON, SEASON + 1), unsafe_allow_html=True)
 
         # ---------------------------------------------------------------- value board
     if leaf in (None, "wire"):
@@ -4913,7 +5072,8 @@ def _room(year: int):
             pass
     if ("owners", year) not in kept or ("taxi", year) not in kept:
         return None
-    return draftboard.room(year, owners=kept["owners", year], taxi=kept["taxi", year], name=_pname)
+    return draftboard.room(year, owners=kept["owners", year], taxi=kept["taxi", year],
+                           open=slips_open_to_all(year), name=_pname)
 
 
 def _room_years() -> List[int]:
@@ -4952,11 +5112,12 @@ def draft_room(leaf=None) -> None:
                     'guessing. Refresh in a minute.</div>', unsafe_allow_html=True)
         return
     board = room.board()
-    live_board = board.ready and not board.done
+    live_board = board.ready and room.open and not board.done
     theme.bar("Draft room", "%s%d rounds &middot; %d picks &middot; %s" % (
         "%d &middot; " % year if config.one_draft(year) else "", room.rounds, len(board.picks),
         "live &middot; refreshing every %ds" % _ROOM_POLL if live_board
-        else "complete &middot; this app is the record" if board.ready else "order not set yet"))
+        else "order not set yet" if not board.ready else "waiting for keepers to lock" if not room.open
+        else "complete &middot; this app is the record"))
     (room_live if live_board else room_done)(year)
 
 
@@ -5030,10 +5191,10 @@ def room_body(year) -> None:
     """
     room = _room(year)
     data = storage.load(year)
-    board = room.board(data)
+    board = room.board(data, None if room.open else VIEW)
     made = (data.get("picks") or {}).get(room.kind) or []
     one = config.one_draft(year)
-    seat = board.on_clock
+    seat = board.on_clock if room.open else None
 
     said = st.session_state.pop("room_said", None)
     if said:
@@ -5052,23 +5213,23 @@ def room_body(year) -> None:
             unsafe_allow_html=True)
         if one:
             room_next(board, seat)
-    elif board.ready:
+    elif board.ready and room.open:
         st.markdown('<div class="banner" style="border-color:var(--good)"><b>Draft complete.</b> '
                     'All %d picks are in.</div>' % board.to_make, unsafe_allow_html=True)
     if one:
         room_state(year, room, board, data)
 
     # Undo has to outlast the final pick, or a mistake in it could never be fixed.
-    if seat is not None or (one and board.ready):
+    if seat is not None or (one and board.ready and room.open):
         if not room_unlocked():
             room_lock_ui()
         else:
             room_controls(room, board, made)
         storage_note()
 
-    room_board(room, board)
+    room_board(room, board, seat)
     if one:
-        room_teams(board)
+        room_teams(board, room.open)
 
 
 def room_next(board, seat) -> None:
@@ -5099,16 +5260,23 @@ def room_state(year, room, board, data) -> None:
                     "%s has slot %d" % (esc(_first(o)), n) for n, o in chosen))
                 if chosen else "Nobody has chosen yet."),
             unsafe_allow_html=True)
-    filed = storage.slips(data)
-    waiting = [o for o in owner_ids() if o not in filed]
-    if waiting and not board.done:
-        st.markdown(
-            '<div class="tiny" style="margin:8px 0;color:var(--warn)">%s Until a team files, its keepers '
-            'are not on the board and could be drafted.</div>' % (
-                "No keeper slips are in yet." if not filed else
-                "%d of %d keeper slips are in. Waiting on %s." % (
-                    len(filed), len(owner_ids()), ", ".join(esc(_first(o)) for o in waiting))),
-            unsafe_allow_html=True)
+    if not room.open:
+        when = slips.deadline(year)
+        st.markdown('<div class="banner"><b>Keepers are not locked yet.</b> %s Yours are on this board. The other '
+                    'teams&rsquo; show up when keepers lock, and the draft can start then.%s</div>' % (
+                        filed_line(year), " They lock %s." % _when(when) if when else
+                        " No deadline is set yet."), unsafe_allow_html=True)
+    elif not board.done:
+        none = [esc(_first(o)) for o in owner_ids() if o not in storage.teams(data)]
+        if none:
+            st.markdown('<div class="tiny" style="margin:8px 0;color:var(--warn)">No slip was filed by %s, so %s '
+                        'nobody.</div>' % (", ".join(none), "they keep" if len(none) > 1 else "that team keeps"),
+                        unsafe_allow_html=True)
+    if not board.done:
+        where = {str(p): str(r.get("owner_id")) for r in state["rosters"] or [] for p in r.get("players") or []}
+        for o, t in storage.teams(data).items():
+            if room.open or o == VIEW:
+                board.problems += ["%s: %s" % (who(o), x) for x in slips.left(t, o, where, _pname)]
     for line in board.problems:
         st.markdown('<div class="banner" style="border-color:var(--bad);margin-bottom:6px">%s</div>'
                     % esc(line), unsafe_allow_html=True)
@@ -5179,10 +5347,9 @@ def room_controls(room, board, made) -> None:
         undo_button()
 
 
-def room_board(room, board) -> None:
+def room_board(room, board, seat) -> None:
     """The grid. A column is the slot a pick came from, so a traded one says who
     has it now, and a manager's own colour follows the picks he holds."""
-    seat = board.on_clock
     st.markdown('<div class="poskey">%s</div>' % "".join(
         '<span><i style="background:var(--%s)"></i>%s</span>' % (p.lower(), p)
         for p in ("QB", "RB", "WR", "TE")), unsafe_allow_html=True)
@@ -5226,7 +5393,7 @@ def room_board(room, board) -> None:
             "".join(cells)), unsafe_allow_html=True)
 
 
-def room_teams(board) -> None:
+def room_teams(board, everyone: bool) -> None:
     """Each team's list so far, and what it has left to pick with."""
     theme.bar("The teams", "picks left &middot; who they have")
     cards = []
@@ -5243,10 +5410,11 @@ def room_teams(board) -> None:
                 for p in mine if not p.open] + [
                 "<li><i>Taxi</i>%s</li>" % esc(_pname(x)) for x in taxied]
         cards.append(
-            '<div class="rteam%s"><b>%s</b><span>%d pick%s left &middot; %d kept &middot; %d on taxi</span>'
+            '<div class="rteam%s"><b>%s</b><span>%d pick%s left &middot; %s &middot; %d on taxi</span>'
             '%s%s<ul>%s</ul></div>' % (
                 " me" if o == VIEW else "", esc(who(o)), len(left), "" if len(left) == 1 else "s",
-                sum(1 for p in mine if p.keeper), len(taxied),
+                "%d kept" % sum(1 for p in mine if p.keeper) if everyone or o == VIEW else "keepers not shown yet",
+                len(taxied),
                 "<span>No pick in %s</span>" % ", ".join("R%d" % r for r in none) if none else "",
                 "<span>Extra pick in %s</span>" % ", ".join("R%d" % r for r in sorted(extra)) if extra else "",
                 "".join(rows)))
@@ -5397,7 +5565,8 @@ def render_draft(leaf=None):
         # Keeper slips can open while SEASON is still the year just played.
         cap_year = next_draft_year()
         owned_by = draftboard.owned_rounds(LG, cap_year)
-        keep_by = submitted_keepers(cap_year)
+        everyone = slips_open_to_all(cap_year)
+        keep_by = {o: t.get("entries") or [] for o, t in filed_slips(cap_year).items() if everyone or o == VIEW}
         rounds_n = config.veteran_rounds(cap_year)
         _mine = owned_by.get(VIEW, Counter())
         _missing = [r for r in range(1, rounds_n + 1) if _mine.get(r, 0) <= 0]
@@ -5424,6 +5593,9 @@ def render_draft(leaf=None):
                 '<span class="mono" style="font-weight:700">%d</span>' % c["live"],
             ] + (['<span class="mono">%d</span>' % c["rookie_picks"]] if rookies else []))
         ledger_table(["Owner", "Round 1 \u2192 %d" % rounds_n, "Live"] + (["Rookie"] if rookies else []), cap_rows)
+        if not everyone and config.one_draft(cap_year):
+            st.markdown('<div class="tiny" style="margin-top:8px">%s Only your own keepers are taken off here until '
+                        'keepers lock.</div>' % filed_line(cap_year), unsafe_allow_html=True)
         st.markdown(
             '<div class="legend" style="margin-top:10px">'
             '<span><b style="background:var(--line2)"></b> Held</span>'

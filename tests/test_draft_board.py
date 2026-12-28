@@ -13,7 +13,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from halfmen import config, draftboard, history, phase, picklist, picks, remote, sleeper, storage
+from halfmen import config, draftboard, history, phase, picklist, picks, remote, sleeper, slips, storage
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 YEAR = config.consolidated_from()
@@ -348,9 +348,9 @@ def wired(monkeypatch):
 
 
 def test_the_capital_page_takes_next_years_slip_and_not_this_years(wired):
-    storage.submit(JOSH, [kept("9", 4)], YEAR - 1)
+    storage.submit(BRANDON, [kept("9", 4)], YEAR - 1)
     assert "R4 &#183; eaten" not in text(page("capital"))
-    storage.submit(JOSH, [kept("9", 4)], YEAR)
+    storage.submit(BRANDON, [kept("9", 4)], YEAR)
     assert "R4 &#183; eaten" in text(page("capital"))
 
 
@@ -361,7 +361,7 @@ def test_the_room_before_the_order_is_set(wired):
     assert "The %d draft order is not set yet" % YEAR in body and "On the clock" not in body
     assert "No pick in R2, R3, R5" in body and "Extra pick in R7" in body
     assert "13 picks left &middot; 1 kept" in body
-    assert "1 of 8 keeper slips are in" in body
+    assert "1 of 8 teams have filed keepers" in body
     assert "kept, slot to be set" in body, "two 7ths, and nobody knows yet which is later"
     assert not [s for s in at.selectbox if str(s.key or "").startswith("room_search")]
 
@@ -381,6 +381,7 @@ def test_a_half_chosen_order_is_not_an_order(wired):
 
 def test_the_room_skips_a_keeper_drafts_and_undoes(wired):
     wired.setattr(config, "draft_slots", lambda yr: ORDER)
+    wired.setattr(slips, "locked", lambda *a, **k: True)
     storage.submit(THAD, [kept("9509", 1)], YEAR)
     at = page("room")                    # the order is set, so this is the page now
     assert "Josh Lavanchy" in text(at) and "1.02 9509, kept" in text(at)
@@ -392,6 +393,31 @@ def test_the_room_skips_a_keeper_drafts_and_undoes(wired):
     assert '<div class="v">1.03</div>' in text(at)
     next(b for b in at.button if "Undo" in b.label).click().run()
     assert '<div class="v">1.01</div>' in text(at) and picks.load("veteran", YEAR) == []
+
+
+def test_until_keepers_lock_the_board_shows_only_your_own(wired):
+    wired.setattr(config, "draft_slots", lambda yr: ORDER)
+    storage.submit(THAD, [kept("9509", 1)], YEAR)
+    storage.submit(BRANDON, [kept("9221", 1)], YEAR)
+    storage.submit(JOSH, [], YEAR)
+    for leaf in ("room", "capital"):
+        body = text(page(leaf, y=str(YEAR)))
+        assert "9509" not in body and "3 of 8 teams have filed keepers" in body
+        assert "Not yet: " in body and "Thad" not in body.split("Not yet: ")[1].split(".")[0]
+    body = text(page("room", y=str(YEAR)))
+    assert "Keepers are not locked yet" in body and "On the clock" not in body
+    assert body.count("keepers not shown yet") == 7 and "13 picks left &middot; 1 kept" in body
+    assert body.count("9221") >= 1
+    wired.setattr(slips, "locked", lambda *a, **k: True)
+    body = text(page("room", y=str(YEAR)))
+    assert "9509" in body and "On the clock" in body
+    assert "No slip was filed by Isiah, Devin, Corey, Lucas, Clayton, so they keep nobody" in body
+
+
+def test_a_keeper_who_has_left_is_flagged_in_the_room(wired):
+    wired.setattr(slips, "locked", lambda *a, **k: True)
+    storage.submit(BRANDON, [kept("nobody-has-him", 1)], YEAR)
+    assert "Brandon Clifton: nobody-has-him was dropped after this slip was filed" in text(page("room", y=str(YEAR)))
 
 
 def test_2026s_board_is_still_the_page_until_then(wired):

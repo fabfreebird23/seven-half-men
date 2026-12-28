@@ -198,8 +198,24 @@ counts, the grid, the team lists and the players nobody can draft all read it.
 
 **A keeper slip belongs to the draft it spends picks in**, like the lottery and
 the picks themselves: the slips for the 2027 draft go in `keepers_2027.json`,
-whatever `league.season` says when they are filed. Nothing in the app files one
-yet.
+whatever `league.season` says when they are filed. So does the deadline:
+`league.keeper_deadline` locks the draft of its own year, and with none set
+slips stay open and the draft cannot start.
+
+**Set my keepers files them** (`halfmen/slips.py`). The page sends choices only;
+`slips.file` reads the roster, the picks and every price again from Sleeper, and
+refuses what the rules do not allow. Each keeper is saved at what he cost that
+day. If a player leaves, a pick is traded or a price moves, the page says so and
+leaves the slip alone until the manager saves again. Until keepers lock, a page
+shows only its own team's keepers and who else has filed.
+
+There is no login. Like the Trade Block, the site believes whichever team the
+page is open as, so anybody can file for anybody, and `league-data` is a public
+branch that shows every slip as it is saved.
+
+Change `league.season` only once slips have locked: this page always prices the
+draft after the current season. From then on `history.py` counts the year from
+the slips and the draft room's picks, so 2028's prices need nothing from Sleeper.
 
 **Voice.** Hold the button or hold `V`, say the name, and the pick is entered.
 The browser only captures audio: the transcript comes back through the URL and
@@ -372,6 +388,7 @@ halfmen/
   draftboard.py        pick ownership, the grid, draft capital
   history.py           draft history and the keeper ledger, season by season
   picklist.py          the draft board: owners, keepers, who is on the clock
+  slips.py             filing keepers: checks, the deadline, what changed since
   storage.py           submitted slips (JSON per season, atomic writes)
   adp_board.py         consensus ADP -> a round in an 8-team draft
   rulebook.py          the league rulebook, rendered on the Rules page

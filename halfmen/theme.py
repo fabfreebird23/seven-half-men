@@ -251,6 +251,19 @@ td.dhas.p-QB{ border-left-color:var(--qb); }
 td.dhas.p-RB{ border-left-color:var(--rb); }
 td.dhas.p-WR{ border-left-color:var(--wr); }
 td.dhas.p-TE{ border-left-color:var(--te); }
+/* one player on the keeper slip, beside his buttons */
+.kpick{ display:flex; gap:12px; align-items:center; min-width:0; opacity:.72; }
+.kpick.on{ opacity:1; }
+.kpick .kh-img{ width:48px; height:36px; object-fit:cover; object-position:top; border-radius:6px; flex:none; }
+.kpick b{ font-size:15px; color:var(--ink); } .kpick div > b{ display:block; }
+.kpick span{ font-size:12.5px; color:var(--ink2); } .kpick span b{ font-size:12.5px; }
+.st-key-kpicks [data-testid="stHorizontalBlock"]{ border-top:1px solid var(--line); padding-top:10px; }
+:is(.st-key-slip_suggest, .st-key-slip_back) button{ background:transparent !important; border:1px solid var(--line2) !important; }
+[class*="st-key-slip_"]:is(.st-key-slip_suggest, .st-key-slip_back) button:is(button, .x) *{ color:var(--ink) !important; }
+[class*="st-key-slip_"] button:disabled{ opacity:.5; }
+/* letting somebody go is not a pick, so it does not light up like one */
+.st-key-kpicks [data-testid="stButtonGroup"] button[kind="segmented_controlActive"]:last-of-type{
+  background:var(--card2) !important; border-color:var(--line2) !important; }
 /* the player picker is the page's main control, not a filter tucked to the right */
 [class*="st-key-room_search"] [data-testid="stSelectbox"]{ max-width:none; margin-left:0; }
 [class*="st-key-room_search"] input:focus-visible{ outline:none !important; }   /* the whole box lights up */

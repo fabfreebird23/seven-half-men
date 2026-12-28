@@ -23,6 +23,10 @@ from typing import Any, Dict, List
 from . import config, remote
 
 
+class Refused(Exception):
+    """A change the rules do not allow. Nothing was saved, and the message says why."""
+
+
 def _path(season: int):
     return config.DATA_DIR / ("keepers_%d.json" % int(season))
 
@@ -93,20 +97,48 @@ def mutate(fn, season: int = None, strict: bool = False) -> Dict[str, Any]:
     return data
 
 
-def submit(owner_id: str, entries: List[Dict[str, Any]], season: int) -> Dict[str, Any]:
+def change(fn, season: int) -> Dict[str, Any]:
+    """`mutate`, strictly, for an `fn` that may raise Refused. It cannot be thrown
+    through mutate: the remote path treats any error as a failed save."""
+    said: List[Refused] = []
+
+    def apply(data):
+        said.clear()
+        data = dict(data or {})
+        data.setdefault("season", int(season))
+        try:
+            return fn(data)
+        except Refused as no:
+            said.append(no)
+            return data
+
+    got = mutate(apply, season, strict=True)
+    if said:
+        raise said[0]
+    return got
+
+
+def submit(owner_id: str, entries: List[Dict[str, Any]], season: int, *, closed=None,
+           **more: Any) -> Dict[str, Any]:
     """`entries` is a list of {player_id, kind, round}, and `season` the year of
     the draft whose picks they cost. Rewrites the flat `kept` / `rookie_kept`
-    indexes that history.build reads, against that same draft."""
-    data = load(season)
-    if data.get("locked"):
-        raise RuntimeError("keepers for %s are locked" % data.get("season"))
-    data.setdefault("teams", {})[str(owner_id)] = {
-        "entries": entries,
-        "submitted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    }
-    _reindex(data)
-    save(data, season)
-    return data
+    indexes that history.build reads, against that same draft.
+
+    Put on top of the file as it is at that moment, so managers filing together
+    do not lose each other's slips. `closed(data)` is asked then too: a save
+    begun before the deadline cannot land after it. `more` goes on the slip.
+    Nothing is checked here. Managers file through slips.file, which does."""
+    def put(data):
+        if data.get("locked") or (closed and closed(data)):
+            raise Refused("Keepers for the %d draft are locked." % int(season))
+        data["teams"] = dict(data.get("teams") or {})
+        data["teams"][str(owner_id)] = {
+            "entries": entries,
+            "submitted_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **more}
+        _reindex(data)
+        return data
+
+    return change(put, season)
 
 
 def _reindex(data: Dict[str, Any]) -> None:
@@ -123,11 +155,15 @@ def _reindex(data: Dict[str, Any]) -> None:
     data["rookie_kept"] = sorted(set(rookie))
 
 
+def teams(data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """owner -> the whole slip as filed: entries, taxi, when."""
+    return {str(o): dict(t or {}) for o, t in (data.get("teams") or {}).items()}
+
+
 def slips(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
     """owner -> slip entries, for every team that has filed one. A team that
     filed and kept nobody is in here with an empty list."""
-    return {str(o): list((t or {}).get("entries") or [])
-            for o, t in (data.get("teams") or {}).items()}
+    return {o: list(t.get("entries") or []) for o, t in teams(data).items()}
 
 
 def entries_for(owner_id: str, season: int) -> List[Dict[str, Any]]:

@@ -48,7 +48,7 @@ def test_a_pick_on_the_second_board_lands_on_the_right_round(monkeypatch, split)
     monkeypatch.setattr(history.sleeper, "get_players",
                         lambda: {"9": {"full_name": "Late Pick", "years_exp": 3}})
     monkeypatch.setattr(history.storage, "load", lambda season: {})
-    monkeypatch.setattr(history.local_picks, "draft_rows", lambda: [])
+    monkeypatch.setattr(history.local_picks, "draft_rows", lambda season=None: [])
 
     def picks(draft_id, ttl=900):
         if draft_id == "bbb":       # its own round 1 == the league's round 11

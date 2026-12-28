@@ -51,7 +51,7 @@ def league(monkeypatch):
     monkeypatch.setattr(s, "get_players", lambda: PLAYERS)
     monkeypatch.setattr(s, "get_rosters", lambda lid: [])
     monkeypatch.setattr(history.storage, "load", lambda season: {})
-    monkeypatch.setattr(history.local_picks, "draft_rows", lambda: [])
+    monkeypatch.setattr(history.local_picks, "draft_rows", lambda season=None: [])
 
     def build(*txns):
         monkeypatch.setattr(s, "get_transactions",

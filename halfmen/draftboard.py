@@ -24,7 +24,7 @@ class Cell:
     held_by: str = ""         # who has the pick now
 
 
-def pick_owners(league_id: str = None, season: int = None, **fresh) -> Dict[tuple, str]:
+def pick_owners(league_id: str = None, season: int = None, **how) -> Dict[tuple, str]:
     """(round, original owner) -> who holds that pick in `season`'s draft.
 
     Starts from everybody holding their own, then applies Sleeper's traded-pick
@@ -32,7 +32,7 @@ def pick_owners(league_id: str = None, season: int = None, **fresh) -> Dict[tupl
     it came from is `roster_id`. `previous_owner_id` is only the last seller,
     who on a pick that has moved twice never had one of his own to lose.
 
-    `ttl` is passed on to Sleeper's traded picks, for a draft in progress.
+    `ttl` (a draft in progress) and `fresh` (about to save) go to Sleeper's traded picks.
     """
     league_id = league_id or config.league_id()
     season = int(season or config.season())
@@ -41,7 +41,7 @@ def pick_owners(league_id: str = None, season: int = None, **fresh) -> Dict[tupl
     roster_owner = {int(r["roster_id"]): str(r.get("owner_id") or "")
                     for r in sleeper.get_rosters(league_id)}
     out = {(rnd, o): o for o in roster_owner.values() if o for rnd in range(1, rounds + 1)}
-    for tp in sleeper.get_traded_picks(league_id, **fresh) or []:
+    for tp in sleeper.get_traded_picks(league_id, **how) or []:
         if int(tp.get("season") or 0) != season:
             continue
         key = (int(tp.get("round") or 0), roster_owner.get(int(tp.get("roster_id") or 0)))
@@ -50,9 +50,9 @@ def pick_owners(league_id: str = None, season: int = None, **fresh) -> Dict[tupl
     return out
 
 
-def owned_rounds(league_id: str = None, season: int = None) -> Dict[str, Counter]:
+def owned_rounds(league_id: str = None, season: int = None, **how) -> Dict[str, Counter]:
     """owner_id -> Counter of rounds they hold in `season`'s draft."""
-    held = pick_owners(league_id, season)
+    held = pick_owners(league_id, season, **how)
     owned: Dict[str, Counter] = {original: Counter() for _, original in held}
     for (rnd, _), now in held.items():
         if now in owned:
@@ -133,12 +133,13 @@ def taxi_squads(league_id: str, season: int, hist) -> Dict[str, List[str]]:
 
 
 def room(season: int, *, owners: Dict[tuple, str], taxi: Dict[str, List[str]],
-         name=str) -> picklist.Room:
-    """The one consolidated draft of `season`, ready once every slot is chosen."""
+         open: bool = True, name=str) -> picklist.Room:
+    """The one consolidated draft of `season`: ready once every slot is chosen,
+    open once keepers lock."""
     order = config.draft_slots(season)
     ready = sorted(o or "" for o in order) == sorted(config.managers())
     return picklist.Room(season=int(season), order=order if ready else list(config.managers()),
-                         ready=ready, rounds=config.veteran_rounds(season),
+                         ready=ready, open=open, rounds=config.veteran_rounds(season),
                          snake=bool(config.drafts().get("snake", True)),
                          owners=owners, taxi=taxi, name=name)
 

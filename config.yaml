@@ -10,6 +10,8 @@ league:
   # "keepers open" mode: a countdown on Home, the slip one tap away. Leave it
   # null until the league picks the date. ISO format; a time without a zone
   # is read in keeper_timezone, e.g. "2027-08-15T20:00".
+  # It locks the slips for the draft of the year in the date. Until it passes,
+  # teams see only their own keepers and the draft room takes no picks.
   keeper_deadline: null
   keeper_timezone: "America/Indiana/Indianapolis"
   teams: 8

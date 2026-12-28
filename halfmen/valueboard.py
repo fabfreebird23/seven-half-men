@@ -189,6 +189,27 @@ def slip(pids, owned: Optional[Counter], *, hist, pmap: dict) -> List["engine.Pr
     return sorted(best, key=lambda p: -(p.surplus or 0)) + rookies
 
 
+def price_slip(regular, rookie, owned: Optional[Counter], *, franchise=(), hist,
+               pmap: dict) -> List["engine.Price"]:
+    """These keepers in these slots, landed on the picks he owns. Best rookie in
+    the last round and rookies ahead of regulars on a tie, as slip() has it."""
+    rooks = [price_for(p, hist=hist, pmap=pmap, slot=i) for i, p in enumerate(
+        sorted(rookie, key=lambda x: _market_rank(x, pmap)))]
+    regs = [price_for(p, hist=hist, pmap=pmap) for p in regular]
+    regs.sort(key=lambda p: -(p.rounds_surplus if p.rounds_surplus is not None else -99))
+    for pid in franchise:
+        meta = pmap.get(str(pid)) or {}
+        p = engine.price_franchise(str(pid), meta.get("full_name") or str(pid), meta.get("position") or "",
+                                   peak_round=hist.peak_round(str(pid)), year=hist.keeper_year(str(pid)) + 1,
+                                   adp_round=_next_round(str(pid), meta))
+        rank = _market_rank(str(pid), pmap)
+        p.adp_rank = rank if rank < 1e9 else None
+        regs.append(p)
+    out = engine.allocate([p for p in rooks + regs if p.eligible], owned)
+    return sorted(out + [p for p in rooks + regs if p not in out],
+                  key=lambda p: (p.kind == "rookie", -(p.surplus or 0)))
+
+
 def rows(league_id: str = None, season: int = None, hist=None) -> List[dict]:
     """Every rostered player in the league, priced and sorted by surplus.
 

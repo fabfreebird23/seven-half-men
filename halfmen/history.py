@@ -79,11 +79,14 @@ class History:
         return min(rounds) if rounds else None
 
     def draft_round(self, pid: str) -> Optional[int]:
-        r = self.latest(pid)
+        """The round he was last DRAFTED in, which every later price counts from.
+        A year he was kept is not a draft: that round is what he cost, and it can
+        be a bumped one."""
+        r = self._last_draft(pid)
         return r.round if r else None
 
     def _last_draft(self, pid: str) -> Optional[PlayerSeason]:
-        rows = [r for r in (self.by_player.get(pid) or []) if r.draft_type]
+        rows = [r for r in (self.by_player.get(pid) or []) if r.draft_type and not r.kept]
         return max(rows, key=lambda r: r.season) if rows else None
 
     def has_rookie_draft_provenance(self, pid: str) -> bool:
@@ -327,25 +330,6 @@ def build(league_id: str = None) -> History:
     except Exception:
         players = {}
 
-    # If the drafts were held offline and keyed in, they are the only record of
-    # who drafted whom - which is what every keeper price and the R5 premium
-    # hang off. Merged before Sleeper's own drafts so real data still wins.
-    for row in local_picks.draft_rows():
-        pid = str(row["player_id"])
-        meta = players.get(pid) or {}
-        season = int(row["season"])
-        was_rookie = _was_rookie(meta, season)
-        hist.by_player[pid].append(PlayerSeason(
-            season=season, owner_id=str(row["owner_id"]), round=int(row["round"]),
-            pick_no=int(row["pick"]), draft_type=row["draft"], was_rookie=was_rookie))
-        if row["draft"] == "rookie" and pid not in hist.drafted_as_rookie:
-            hist.drafted_as_rookie[pid] = season
-            hist.rookie_draft_round[pid] = int(row["round"])
-        elif was_rookie and pid not in hist.drafted_as_rookie:
-            hist.drafted_as_rookie[pid] = season
-        elif was_rookie is None:
-            hist.rookie_status_unknown.add(pid)
-
     drafted_at: Dict[str, int] = {}     # pid -> when his first draft here began
     for link in sorted(chain, key=lambda c: c["season"]):
         season = int(link["season"])
@@ -354,6 +338,29 @@ def build(league_id: str = None) -> History:
         ledger = storage.load(season)          # our own submitted keepers
         kept = set(ledger.get("kept", []))
         rookie_kept = set(ledger.get("rookie_kept", []))
+        # What our own files say, for a draft that ran in the draft room or that
+        # Sleeper has no record of. A Sleeper pick for the same player replaces it.
+        ours: Dict[str, PlayerSeason] = {}
+        for row in local_picks.draft_rows(season):
+            pid = str(row["player_id"])
+            was_rookie = _was_rookie(players.get(pid) or {}, season)
+            ours[pid] = PlayerSeason(season=season, owner_id=str(row["owner_id"]), round=int(row["round"]),
+                                     pick_no=int(row["pick"]), draft_type=row["draft"], was_rookie=was_rookie)
+            if row["draft"] == "rookie" and pid not in hist.drafted_as_rookie:
+                hist.drafted_as_rookie[pid] = season
+                hist.rookie_draft_round[pid] = int(row["round"])
+            elif was_rookie and pid not in hist.drafted_as_rookie:
+                hist.drafted_as_rookie[pid] = season
+            elif was_rookie is None:
+                hist.rookie_status_unknown.add(pid)
+        # Keepers are never picked, so the slip is the only record of the year
+        # and of what he cost. It stands even if Sleeper shows him as a pick.
+        slip = {str(e["player_id"]): PlayerSeason(
+                    season=season, owner_id=o, round=int(e["round"]) if e.get("round") else None,
+                    pick_no=None, draft_type="keeper", was_rookie=None, kept=True,
+                    rookie_kept=e.get("kind") == "rookie")
+                for o, entries in storage.slips(ledger).items() for e in entries}
+        on_sleeper: Set[str] = set()
         # Traded in an earlier season and in a rookie slot in this one.
         hist.traded_on_taxi |= {str(p) for p in rookie_kept} & {
             p for p, how in hist.rookie_left.items() if how == "trade"}
@@ -380,7 +387,9 @@ def build(league_id: str = None) -> History:
                                   pick_no=pick.get("pick_no"), draft_type=kind,
                                   was_rookie=was_rookie,
                                   kept=pid in kept, rookie_kept=pid in rookie_kept)
-                hist.by_player[pid].append(ps)
+                on_sleeper.add(pid)
+                if pid not in slip:
+                    hist.by_player[pid].append(ps)
                 drafted_at.setdefault(pid, int(d.get("start_time") or 0))
 
                 if was_rookie is None:
@@ -391,6 +400,13 @@ def build(league_id: str = None) -> History:
                         hist.rookie_draft_round[pid] = ps.round
                 if ps.kept and not ps.rookie_kept:
                     hist.ever_regular_keeper.add(pid)
+
+        for row in local_picks.draft_rows(season):
+            if row.get("at"):                  # 2026's were not stamped
+                drafted_at.setdefault(str(row["player_id"]), int(row["at"]))
+        for pid, ps in {**{k: v for k, v in ours.items() if k not in on_sleeper}, **slip}.items():
+            hist.by_player[pid].append(ps)
+        hist.ever_regular_keeper |= {p for p, ps in slip.items() if not ps.rookie_kept}
 
         _mark_departures(hist, link["league_id"], drafted_at)
 

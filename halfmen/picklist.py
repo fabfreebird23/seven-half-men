@@ -13,11 +13,13 @@ Everything here takes its inputs as arguments. draftboard.room() collects them.
 """
 from __future__ import annotations
 
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from . import config, engine, storage
+from .storage import Refused
 
 
 @dataclass
@@ -176,54 +178,46 @@ def _spend(b: Board, keepers: Dict[str, List[dict]], name: Callable[[str], str])
 # the draft as it is saved
 # --------------------------------------------------------------------------
 
-class Refused(Exception):
-    """The pick was not entered, and the message says why."""
-
-
 @dataclass
 class Room:
     """Everything about a draft except what is in its season file, which is read
-    fresh each time so several phones can watch one board."""
+    fresh each time so several phones can watch one board.
+
+    `open` is False until keepers lock. Slips are private until then, so a board
+    drawn from all of them must not be shown and nobody can be on the clock."""
     season: int
     order: List[str]
     rounds: int
     snake: bool = True
     ready: bool = True
+    open: bool = True
     owners: Dict[tuple, str] = field(default_factory=dict)
     taxi: Dict[str, List[str]] = field(default_factory=dict)
     kind: str = "veteran"
     name: Callable[[str], str] = str
 
-    def board(self, data: Dict[str, Any] = None) -> Board:
+    def board(self, data: Dict[str, Any] = None, only: str = None) -> Board:
+        """`only` leaves every other team's slip out, for a page one manager is
+        looking at before keepers lock."""
         data = storage.load(self.season) if data is None else data
-        return build(self.order, self.rounds, snake=self.snake, ready=self.ready,
-                     owners=self.owners, keepers=storage.slips(data), taxi=self.taxi,
+        teams = {o: t for o, t in storage.teams(data).items() if only is None or o == str(only)}
+        gone = {o: set(map(str, t.get("released") or [])) for o, t in teams.items()}
+        return build(self.order, self.rounds, snake=self.snake, ready=self.ready, owners=self.owners,
+                     keepers={o: t.get("entries") or [] for o, t in teams.items()},
+                     taxi={o: [p for p in pids if p not in gone.get(o, ())] for o, pids in self.taxi.items()},
                      made=(data.get("picks") or {}).get(self.kind) or [], name=self.name)
 
 
 def _change(room: Room, fn: Callable[[Board, List[dict]], List[dict]]) -> None:
     """Apply `fn` to the recorded picks as they are NOW, not as this phone last
-    saw them. It raises Refused to leave them alone, which cannot be thrown
-    through storage.mutate: that treats an error as a failed save and retries on
-    an older copy."""
-    said: List[Refused] = []
-
+    saw them. It raises Refused to leave them alone."""
     def apply(data):
-        said.clear()
-        data = dict(data or {})
-        data.setdefault("season", int(room.season))
         picks = dict(data.get("picks") or {})
-        try:
-            picks[room.kind] = fn(room.board(data), list(picks.get(room.kind) or []))
-        except Refused as no:
-            said.append(no)
-            return data
+        picks[room.kind] = fn(room.board(data), list(picks.get(room.kind) or []))
         data["picks"] = picks
         return data
 
-    storage.mutate(apply, room.season, strict=True)
-    if said:
-        raise said[0]
+    storage.change(apply, room.season)
 
 
 def enter(room: Room, player: dict, at: int = None) -> dict:
@@ -234,6 +228,8 @@ def enter(room: Room, player: dict, at: int = None) -> dict:
 
     def add(b: Board, made: List[dict]) -> List[dict]:
         seat = b.on_clock
+        if not room.open:
+            raise Refused("Keepers are not locked yet, so the draft cannot start.")
         if seat is None:
             raise Refused("Every pick is in." if b.ready else "The draft order is not set yet.")
         if at is not None and seat.overall != int(at):
@@ -245,7 +241,8 @@ def enter(room: Room, player: dict, at: int = None) -> dict:
         out.clear()
         out.update({"round": seat.round, "pick": seat.pick, "owner_id": seat.owner_id,
                     "player_id": str(player["id"]), "name": player["name"],
-                    "position": player.get("position", ""), "team": player.get("team", "")})
+                    "position": player.get("position", ""), "team": player.get("team", ""),
+                    "at": int(time.time() * 1000)})
         return made + [out]
 
     _change(room, add)
