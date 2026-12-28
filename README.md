@@ -185,7 +185,9 @@ the keeper who spent it or the player taken with it. The clock, who is next, the
 counts, the grid, the team lists and the players nobody can draft all read it.
 
 - Keepers' picks are spent before the draft starts and are skipped. If a manager
-  holds two picks in the round, his own goes before one he traded for.
+  holds two picks in the round he loses the later one, whoever it came from.
+  Which one that is depends on the slots, so until they are chosen the board
+  marks it "slot to be set".
 - Traded picks come off Sleeper and are re-read every two minutes.
 - Kept players and anybody staying on taxi cannot be drafted, by name or by voice.
 - **The order is `drafts.draft_slots` in config**, by year. Until all eight

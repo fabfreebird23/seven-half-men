@@ -34,10 +34,10 @@ def row(rnd, keepers, season=2027):
     return draftboard.grid(ORDER, season=season, keepers=keepers, league_id="x")[rnd - 1]
 
 
-def test_the_second_keeper_goes_on_the_pick_he_traded_for(league):
+def test_two_keepers_take_his_pick_and_the_one_he_traded_for(league):
     league(traded(9, original=3, now=1))
     got = row(9, {"a": keep("One", "Two"), "b": keep("Bee")})
-    assert [(c.player, c.held_by) for c in got] == [("One", "a"), ("Bee", "b"), ("Two", "a")]
+    assert [(c.player, c.held_by) for c in got] == [("Two", "a"), ("Bee", "b"), ("One", "a")]
     assert got[2].owner_id == "c", "the column is still where the pick came from"
 
 
@@ -47,9 +47,12 @@ def test_a_keeper_on_an_acquired_pick_when_his_own_is_gone(league):
     assert [(c.kind, c.player) for c in got] == [("traded", ""), ("open", ""), ("keeper", "One")]
 
 
-def test_a_traded_pick_with_nobody_on_it_says_so(league):
+def test_the_later_pick_goes_and_the_other_is_live(league):
+    """The rule until 2026-12-28 was his own pick first."""
     league(traded(9, original=3, now=1))
-    assert [c.kind for c in row(9, {"a": keep("One")})] == ["keeper", "open", "traded"]
+    assert [c.kind for c in row(9, {"a": keep("One")})] == ["open", "open", "keeper"]
+    league(traded(10, original=3, now=1))
+    assert [c.kind for c in row(10, {"a": keep("One", rnd=10)})] == ["keeper", "open", "traded"]
 
 
 def test_every_keeper_is_on_the_board_once(league):

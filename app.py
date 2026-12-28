@@ -5194,7 +5194,8 @@ def room_board(room, board) -> None:
                 "<td class='%s'><div class='dcell'><div class='l'>%s%s%s</div>%s</div></td>" % (
                     " ".join(cls), p.label if board.ready else "",
                     " <b>&rarr; %s</b>" % esc(_first(p.owner_id)) if p.traded else "",
-                    " <em>kept</em>" if p.keeper else "",
+                    " <em>%s</em>" % ("kept, slot to be set" if p.keeper["provisional"] else "kept")
+                    if p.keeper else "",
                     ("<div class='n'>%s</div><div class='p pos-%s'>%s</div>" % (
                         esc(got["name"]), got.get("position", ""),
                         " &middot; ".join(

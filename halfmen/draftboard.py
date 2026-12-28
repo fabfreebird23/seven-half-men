@@ -89,8 +89,8 @@ def grid(order: Sequence[str], *, season: int = None,
     snake only changes the pick NUMBER, not who owns the column.
 
     A column is where a pick CAME FROM, so a traded pick is spent in somebody
-    else's. Each keeper uses up one pick: his manager's own first, then the ones
-    he traded for, which is where a second keeper in the same round goes.
+    else's. Each keeper uses up one pick, the latest his manager holds in the
+    round (picklist._spend).
     """
     season = int(season or config.season())
     b = picklist.build(order, config.veteran_rounds(season), owners=pick_owners(league_id, season),

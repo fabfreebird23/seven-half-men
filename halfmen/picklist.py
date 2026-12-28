@@ -28,7 +28,7 @@ class Pick:
     owner_id: str             # who makes the pick
     pick: int                 # its place in the round
     overall: int
-    keeper: Optional[dict] = None     # {player_id, name, kind} who spent it
+    keeper: Optional[dict] = None     # {player_id, name, kind, provisional} who spent it
     made: Optional[dict] = None       # the recorded pick
 
     @property
@@ -48,7 +48,9 @@ class Pick:
 class Board:
     """`ready` is False until every team has a slot. The picks are all there and
     so are their owners, but not what order they come in: until then `pick`,
-    `overall` and `label` are placeholders and must not be shown."""
+    `overall` and `label` are placeholders and must not be shown. Nor is it known
+    which of a manager's picks in one round a keeper takes, since that is the
+    later one: the keeper is on a `provisional` pick there."""
     order: List[str]
     rounds: int
     ready: bool
@@ -135,8 +137,8 @@ def build(order: Sequence[str], rounds: int, *, snake: bool = True, ready: bool 
 def _spend(b: Board, keepers: Dict[str, List[dict]], name: Callable[[str], str]) -> None:
     """Take each keeper's pick off the board.
 
-    His manager's own pick goes first and one he traded for goes second. If a
-    trade since the slip was filed left him with nothing in that round, the
+    With two picks in the round his manager loses the later one, wherever each
+    came from (decided 2026-12-28). If a trade since the slip was filed left him with nothing in that round, the
     keeper moves up to the next-earliest pick he holds, dearest keeper first,
     which is the bump the rulebook gives him.
     """
@@ -162,8 +164,12 @@ def _spend(b: Board, keepers: Dict[str, List[dict]], name: Callable[[str], str])
                 b.problems.append("%s was filed at R%d. %s has no pick left there, so he costs the R%d." % (
                     who["name"], rnd, config.manager_name(owner), landed))
             spent[landed] += 1
-            min((p for p in b.picks if p.round == landed and p.owner_id == owner and not p.keeper),
-                key=lambda p: (p.traded, p.overall)).keeper = who
+            max((p for p in b.picks if p.round == landed and p.owner_id == owner and not p.keeper),
+                key=lambda p: p.overall).keeper = who
+        # With picks to spare in a round, which are spent waits for the slots.
+        for p in b.picks:
+            if p.keeper and p.owner_id == owner:
+                p.keeper["provisional"] = not b.ready and held[p.round] > spent[p.round]
 
 
 # --------------------------------------------------------------------------

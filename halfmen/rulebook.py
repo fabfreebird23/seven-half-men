@@ -101,6 +101,11 @@ def sections() -> List[tuple]:
  ("list", [
    "<b>One board, %d rounds, every player on it.</b> The rookie draft and the veteran draft "
    "become a single draft." % int(config.drafts().get("consolidated_rounds") or 16),
+   "<b>It is a snake.</b> Slot 1 picks first in round 1 and last in round 2, and so on down. "
+   "Decided 28 December 2026.",
+   "<b>There is no roster limit on draft day.</b> You make every pick you hold, and that can "
+   "leave you over the roster size. Sleeper then blocks your other roster moves until you drop "
+   "enough players. Decided 28 December 2026.",
    "<b>Nobody is required to take a rookie.</b> That is the point of it. Two rookies currently "
    "arrive free because they come off a board that costs no veteran capital; on one board they "
    "cost a real pick. A rookie stops being an entitlement and starts being a decision.",
@@ -218,6 +223,9 @@ def sections() -> List[tuple]:
    "Each keeper uses up one pick. Two can cost the same round <b>only if you own two picks in "
    "it</b>: hold two 9ths and both stay at R9. With one 9th, the second bumps up to the "
    "next-earliest round you still own.",
+   "Hold two picks in a round and keep one player there, and you lose the <b>later</b> of the "
+   "two, whoever it came from. With three picks and two keepers, the two latest go. Which pick is "
+   "later depends on the draft slots, so it is settled when they are. Decided 28 December 2026.",
    "Allocation runs most-expensive-first, so a stud is never pushed off his own round by a "
    "late-round flier — the cheap keeper is the one that moves.",
    "If you have traded so much that there is nothing left to land on, he is not keepable.",

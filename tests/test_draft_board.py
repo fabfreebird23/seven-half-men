@@ -85,8 +85,43 @@ def test_a_keepers_pick_is_never_on_the_clock():
 
 def test_two_keepers_share_a_round_when_he_has_two_picks_in_it():
     b = board({BRANDON: [kept("a", 7), kept("b", 7)]}, trades=SLEEPER_2027)
-    assert dict(on_slots(b, BRANDON, 7)) == {BRANDON: "a", THAD: "b"}, "his own goes first"
+    assert {o: bool(k) for o, k in on_slots(b, BRANDON, 7)} == {BRANDON: True, THAD: True}
     assert b.problems == []
+
+
+# In ORDER Josh is slot 1 and Clayton slot 8, so Clayton's pick comes last in an
+# odd round and first in an even one.
+@pytest.mark.parametrize("rnd, was, spent", [
+    (7, [CLAYTON], {JOSH: None, CLAYTON: "a"}),
+    (8, [CLAYTON], {JOSH: "a", CLAYTON: None})], ids=["the-other", "his-own"])
+def test_with_two_picks_the_later_one_goes(rnd, was, spent):
+    b = board({JOSH: [kept("a", rnd)]}, trades=[(rnd, o, JOSH) for o in was])
+    assert dict(on_slots(b, JOSH, rnd)) == spent
+
+
+@pytest.mark.parametrize("rnd, live", [(7, JOSH), (8, CLAYTON)])
+def test_with_three_picks_and_two_keepers_the_two_latest_go(rnd, live):
+    b = board({JOSH: [kept("a", rnd), kept("b", rnd)]}, trades=[(rnd, DEVIN, JOSH), (rnd, CLAYTON, JOSH)])
+    assert [o for o, k in on_slots(b, JOSH, rnd) if k is None] == [live]
+
+
+def test_which_pick_goes_follows_the_slots():
+    slips, own = {JOSH: [kept("a", 7)]}, owners([(7, CLAYTON, JOSH)])
+    for order, spent in ((ORDER, CLAYTON), (ORDER[::-1], JOSH)):
+        b = picklist.build(order, ROUNDS, owners=own, keepers=slips)
+        assert [p.origin for p in b.picks if p.keeper] == [spent]
+        assert not any(p.keeper["provisional"] for p in b.picks if p.keeper)
+
+
+def test_until_the_slots_are_set_it_is_only_provisional():
+    """The count is right and the player is taken. Which pick is not settled."""
+    slips = {JOSH: [kept("a", 7), kept("c", 3)], THAD: [kept("b", 9)]}
+    b = board(slips, trades=[(7, CLAYTON, JOSH)], ready=False)
+    assert {p.keeper["player_id"]: p.keeper["provisional"] for p in b.picks if p.keeper} == {
+        "a": True, "b": False, "c": False}
+    assert b.on_clock is None and len(b.of(JOSH)) == 17
+    both = board({JOSH: [kept("a", 7), kept("b", 7)]}, trades=[(7, CLAYTON, JOSH)], ready=False)
+    assert not any(p.keeper["provisional"] for p in both.picks if p.keeper), "both go either way"
 
 
 def test_two_keepers_and_one_pick_moves_the_second_up_and_says_so():
@@ -327,7 +362,15 @@ def test_the_room_before_the_order_is_set(wired):
     assert "No pick in R2, R3, R5" in body and "Extra pick in R7" in body
     assert "13 picks left &middot; 1 kept" in body
     assert "1 of 8 keeper slips are in" in body
+    assert "kept, slot to be set" in body, "two 7ths, and nobody knows yet which is later"
     assert not [s for s in at.selectbox if str(s.key or "").startswith("room_search")]
+
+
+def test_the_rulebook_has_the_december_28_answers():
+    from halfmen import rulebook
+    said = str(rulebook.sections())
+    assert "It is a snake" in said and "you lose the <b>later</b> of the two" in said
+    assert "Sleeper then blocks your other roster moves" in said
 
 
 def test_a_half_chosen_order_is_not_an_order(wired):
